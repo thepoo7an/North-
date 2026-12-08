@@ -51,7 +51,7 @@ data class CameraCaps(
  * and exposes photo size (12/24/48 MP), Natural capture and tap-to-focus.
  */
 @SuppressLint("UnsafeOptInUsageError")
-@OptIn(ExperimentalCamera2Interop::class)
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
 class CameraController(private val context: Context) {
     var imageCapture: ImageCapture = buildCapture(null, false); private set
     private var camera: Camera? = null

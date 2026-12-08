@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -82,7 +82,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIcon(Icons.Default.ArrowBack, "Back", onClick = onClose, size = 38.dp)
+            GlassIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onClose, size = 38.dp)
             Text("Edit", color = NorthColors.Cream, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             ExportButton(exporting = exporting, enabled = source != null) {
                 exporting = true
