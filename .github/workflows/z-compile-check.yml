@@ -28,3 +28,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: compile-log, path: /tmp/out.txt }
+      # TEMP: make assembleDebug's own failure reason visible as a check-run annotation.
+      - name: Explain assembleDebug failure
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set +e
+          gradle :app:assembleDebug > /tmp/assemble.txt 2>&1; code=$?
+          reason=$(grep -A6 "What went wrong" /tmp/assemble.txt | head -8 | tr '\n' ' ')
+          [ -z "$reason" ] && reason=$(tail -5 /tmp/assemble.txt | tr '\n' ' ')
+          cat > /tmp/ann.json <<JSON
+          {"name":"assembleDebug","head_sha":"${{ github.event.pull_request.head.sha }}","status":"completed",
+           "conclusion":"$([ $code -eq 0 ] && echo success || echo failure)",
+           "output":{"title":"assembleDebug exit $code","summary":"${reason//\"/\'}"}}
+          JSON
+          gh api -X POST "repos/${{ github.repository }}/check-runs" -H "Accept: application/vnd.github+json" --input /tmp/ann.json >/dev/null || echo "annotation post failed"
+          exit $code
