@@ -31,7 +31,11 @@ on iOS — same idea, own colour science, own looks.
 - [x] Memory-aware export: the GPU pipeline is capped by heap and `GL_MAX_TEXTURE_SIZE`, and
       the app reports the resolution it actually saved instead of pretending 48 MP worked
 - [x] Permission flow that explains itself and links to system settings
-- [x] Min Android 10 (API 29)
+- [x] Android 10 through Android 17: minSdk 29, compiled and targeted at SDK 37
+
+## Toolchain
+AGP 9.5.3 (Kotlin built in) with the Compose compiler plugin 2.4.21, Gradle 9.2, JDK 17.
+CI installs the SDK and Gradle; a local build needs SDK 37 and takes no extra setup.
 
 ## Known gaps
 - Preset tiles in the strip are colour swatches, not live thumbnails of the scene yet
