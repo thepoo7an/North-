@@ -19,8 +19,9 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      # The runner's preinstalled Gradle (9.9.x) is new enough for AGP 9; pinning an
+      # older version here only breaks the action.
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "9.2" }
       - name: Version from tag
         id: v
         run: |
