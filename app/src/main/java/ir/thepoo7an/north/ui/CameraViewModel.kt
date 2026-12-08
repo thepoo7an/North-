@@ -30,14 +30,14 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleEditor() = _state.update { it.copy(editing = !it.editing) }
 
     fun addLayer(t: EffectType) = _state.update {
-        val layer = if (t == EffectType.Lut) EffectLayer(t, 1f, lut = Luts.builtIn.first().id)
-                    else EffectLayer(t, (t.max - t.neutral) / 3f)
+        val layer = EffectLayer(t, lut = if (t == EffectType.Color) Luts.builtIn.first().id else null)
         it.copy(layers = it.layers + layer)
     }
+    fun clearLayers() = _state.update { it.copy(layers = emptyList()) }
     fun removeLayer(i: Int) = _state.update { it.copy(layers = it.layers.filterIndexed { j, _ -> j != i }) }
-    fun setAmount(i: Int, v: Float) = edit(i) { it.copy(amount = v) }
+    fun setValue(i: Int, k: Int, v: Float) = edit(i) { l -> l.copy(values = l.type.params.indices.map { if (it == k) v else l.value(it) }) }
     fun toggleLayer(i: Int) = edit(i) { it.copy(enabled = !it.enabled) }
-    /** Steps a Film layer to the next LUT in the library. */
+    /** Steps a Color layer to the next LUT in the library. */
     fun nextLut(i: Int) = edit(i) { l ->
         val all = Luts.all(); val k = all.indexOfFirst { it.id == l.lut }
         l.copy(lut = all[(k + 1).mod(all.size)].id)

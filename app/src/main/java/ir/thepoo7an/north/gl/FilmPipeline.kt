@@ -34,7 +34,8 @@ class FilmPipeline {
     fun render(input: Int, external: Boolean, texMatrix: FloatArray, width: Int, height: Int,
                layers: List<EffectLayer>, target: Int) {
         ensureTargets(width, height)
-        val passes = layers.filter { it.enabled }.ifEmpty { listOf(null) }
+        // Pass 0 copies the input upright (camera texMatrix applied), so geometric effects see real image space.
+        val passes = listOf<EffectLayer?>(null) + layers.filter { it.enabled }
         passes.forEachIndexed { i, layer ->
             val first = i == 0
             val last = i == passes.lastIndex
@@ -52,16 +53,16 @@ class FilmPipeline {
             GLES30.glUniform2f(loc("uTexel"), 1f / width, 1f / height)
             GLES30.glUniform1f(loc("uScale"), maxOf(width, height) / FilmRenderer.REF_SIZE)
             GLES30.glUniform1f(loc("uTime"), ((System.nanoTime() - start) / 1e9f) + i * 0.37f)
-            val lut = layer?.takeIf { it.type == EffectType.Lut }?.lut?.let(::lutTexture)
+            val lut = layer?.takeIf { it.type == EffectType.Color }?.lut?.let(::lutTexture)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lut?.first ?: emptyLutTexture())
             GLES30.glUniform1i(loc("uLutTex"), 1)
             GLES30.glUniform1f(loc("uLutSize"), (lut?.second ?: 2).toFloat())
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-            EffectType.entries.forEach { t ->
-                val v = if (layer?.type == t && (t != EffectType.Lut || lut != null)) layer.amount.coerceIn(t.min, t.max) else t.neutral
-                GLES30.glUniform1f(loc("u" + t.name), v)
-            }
+            val kind = if (layer == null || (layer.type == EffectType.Color && lut == null)) 0 else layer.type.ordinal
+            GLES30.glUniform1i(loc("uKind"), kind)
+            val p = FloatArray(6) { k -> layer?.let { l -> l.type.params.getOrNull(k)?.let { l.value(k).coerceIn(it.min, it.max) } } ?: 0f }
+            GLES30.glUniform1fv(loc("uP"), 6, p, 0)
             attr(program, "aPos", quad); attr(program, "aTex", uv)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }

@@ -9,7 +9,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "ir.thepoo7an.north"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 35
         // Release builds pass these from the tag (see .github/workflows/release.yml).
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1

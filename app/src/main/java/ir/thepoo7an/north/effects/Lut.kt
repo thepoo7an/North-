@@ -69,13 +69,13 @@ object Luts {
                 lift(s(c[1], 0.3f) + 0.02f * l, 0.035f, 0.97f),
                 lift(s(c[2], 0.25f) * 0.9f, 0.05f, 0.9f))
         },
-        // Cool shadows, warm skin: the cinema teal/orange split.
-        Lut.build("dusk", "Dusk") { c ->
-            val l = luma(c); val shadow = (1f - l).pow(2f); val hi = l.pow(2f)
+        // Warm film with red-tinted shadows.
+        Lut.build("ember", "Ember") { c ->
+            val l = luma(c); val shadow = (1f - l).pow(2f)
             floatArrayOf(
-                s(c[0], 0.4f) - 0.06f * shadow + 0.06f * hi,
-                s(c[1], 0.4f) + 0.02f * shadow,
-                s(c[2], 0.4f) + 0.09f * shadow - 0.05f * hi)
+                lift(s(c[0], 0.4f) + 0.07f * shadow, 0.03f, 1f),
+                lift(s(c[1], 0.35f) - 0.01f * shadow, 0.02f, 0.97f),
+                lift(s(c[2], 0.3f) * 0.94f - 0.02f * shadow, 0.03f, 0.92f))
         },
         // Faded 90s print: low contrast, magenta-leaning shadows, muted saturation.
         Lut.build("print98", "Print 98") { c ->

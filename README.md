@@ -10,5 +10,5 @@ A film-inspired camera and photo editor for Android. Kotlin, Jetpack Compose, Ca
 - [x] Edit gallery photos with the same pipeline (photo picker, live preview, full-res export)
 - [x] 3D LUT film looks (Amber, Dusk, Print 98, Slide, Silver; .cube parser ready for imports) and saved custom presets
 - [x] Multi-pass pipeline so layer order affects the result (one pass per layer, ping-pong FBOs)
-- [x] Photo size picker (12 / 24 / 48 MP where the sensor offers it), EV, tap-to-focus, manual ISO + shutter (Camera2 interop), front/back
+- [x] Feature parity with West (photo): Color / Texture / Light layers + 21 effects, 7 presets, 12/24/48 MP, Natural capture, grid, tap-to-focus, front/back. Min Android 10 (API 29)
 - [ ] Phase 2: 4:3 video with Media3 Transformer
