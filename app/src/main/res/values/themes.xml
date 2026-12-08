@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.North" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/north_black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <!-- targetSdk 35 forces edge-to-edge anyway; opting in keeps API 29-34 identical
+             instead of leaving 48dp of guessed padding under the status bar. -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

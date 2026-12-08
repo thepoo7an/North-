@@ -70,7 +70,9 @@ object PhotoProcessor {
         val l = limits()
         val byPixels = sqrt(l.maxPixels.toDouble() * 0.98 / (width.toDouble() * height))
         val bySide = l.maxSide.toDouble() / max(width, height)
-        return scaled(width, height, minOf(1.0, byPixels, bySide))
+        // Keep the short edge big enough for both LUT and grain passes to be meaningful.
+        val byShort = max(MIN_SHORT_EDGE.toDouble(), 1.0) / min(width, height)
+        return scaled(width, height, minOf(1.0, byPixels, bySide, byShort))
     }
 
     /** Scales [width]x[height] down so the long edge is at most [longEdge] (never upscales). */
@@ -153,6 +155,7 @@ object PhotoProcessor {
     }
 
     private const val MAX_PIPELINE_PIXELS = 12_000_000
+    private const val MIN_SHORT_EDGE = 720
 
     private fun ensureContext() {
         if (context != EGL14.EGL_NO_CONTEXT) {

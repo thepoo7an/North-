@@ -9,19 +9,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import ir.thepoo7an.north.ui.CameraScreen
 import ir.thepoo7an.north.ui.EditorScreen
 import ir.thepoo7an.north.ui.PermissionScreen
+import ir.thepoo7an.north.ui.theme.NorthTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            NorthTheme {
                 // A rejected camera permission used to leave a black screen: there was no
                 // branch for it and the system dialog only shows twice before going silent,
                 // so the app became a dead end. Now it shows a retry + Settings screen.
