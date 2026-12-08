@@ -10,13 +10,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - name: Gradle
-        run: |
-          set +e
-          available=$(curl -s https://services.gradle.org/versions/all | grep -o '"version":"[0-9.]*"' | head -30 | tr '\n' ' ')
-          echo "public versions: $available" > /tmp/gradle.txt
-          echo "### gradle-actions supported inputs" >> /tmp/gradle.txt
-          curl -s https://raw.githubusercontent.com/gradle/actions/main/setup-gradle/action.yml | grep -E "gradle-version|version:" | head -5 >> /tmp/gradle.txt
       - name: Build (report)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
