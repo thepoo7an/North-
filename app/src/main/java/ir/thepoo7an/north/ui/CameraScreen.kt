@@ -120,9 +120,11 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
         // ── viewfinder ──────────────────────────────────────────────────────────────
         Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                // Largest 4:3 "print" that fits the space the chrome leaves.
+                // Largest 4:3 "print" that fits the space the chrome leaves. On tablets the
+                // height would otherwise make it enormous, so it is capped and centred.
                 val aspect = 4f / 3f
-                val w = if (maxWidth / maxHeight > aspect) maxHeight * aspect else maxWidth
+                val byHeight = if (maxWidth / maxHeight > aspect) maxHeight * aspect else maxWidth
+                val w = minOf(byHeight, maxWidth, 560.dp)
                 Box(
                     Modifier
                         .size(width = w, height = w / aspect)

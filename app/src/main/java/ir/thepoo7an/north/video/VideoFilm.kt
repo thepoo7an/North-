@@ -118,7 +118,7 @@ object VideoFilm {
         }
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv)!!
         resolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
-        cv.clear(); cv.put(MediaStore.Video.Media.IS_PENDING, 0); resolver.update(uri, cv, null, null)
+        ir.thepoo7an.north.camera.PhotoCapture.publish(resolver, uri)
         return uri
     }
 }

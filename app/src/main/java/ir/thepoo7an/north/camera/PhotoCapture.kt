@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import android.util.Size
 import androidx.camera.core.ImageCapture
@@ -214,7 +215,22 @@ object PhotoCapture {
             out.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
             out.saveAttributes()
         }
-        cv.clear(); cv.put(MediaStore.Images.Media.IS_PENDING, 0); resolver.update(uri, cv, null, null)
+        publish(resolver, uri)
         return uri
+    }
+
+    /**
+     * Clears IS_PENDING so the item becomes visible to the gallery.
+     *
+     * From Android 16 (API 36) MediaStore rejects updates that carry RELATIVE_PATH for an
+     * existing item, so only the pending flag is sent there; older releases accept both and
+     * keeping the path avoids a rare re-encoding path on some OEMs.
+     */
+    internal fun publish(resolver: android.content.ContentResolver, uri: Uri) {
+        val cv = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        if (Build.VERSION.SDK_INT < 36) {
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, "")
+        }
+        runCatching { resolver.update(uri, cv, null, null) }
     }
 }
