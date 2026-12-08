@@ -79,7 +79,7 @@ object VideoFilm {
         try {
             // A video export takes seconds; if it dies with the caller's scope (a back press
             // or a trip to the gallery) the recording is lost, so it finishes on its own.
-            withContext(NonCancellable) {
+            return withContext(NonCancellable) {
                 transform(context, input, layers, out)
                 withContext(Dispatchers.IO) { save(context, out) }
             }
