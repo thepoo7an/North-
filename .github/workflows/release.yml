@@ -66,13 +66,15 @@ jobs:
         with:
           name: North ${{ steps.v.outputs.name }}
           generate_release_notes: true
+          # Notes are generated from the compare range of the previous tag; `dev` is a rolling
+          # test tag, so keep it out of the way by naming it explicitly here.
           prerelease: ${{ contains(github.ref_name, '-') }}
           body: |
             North ${{ steps.v.outputs.name }} (versionCode ${{ steps.v.outputs.code }})
 
             Built for Android 10 through Android 17 (minSdk 29, targetSdk 37).
 
-            $( [ "${{ steps.build.outputs.signed }}" = "true" ] && echo "The APK is signed with the North release key and installs over earlier North releases." || echo "**Test build:** no release signing key is configured for this repository yet, so this APK is signed with the shared debug key. It will not update over a release-signed install." )
+            ${{ steps.build.outputs.signed == 'true' && 'The APK is signed with the North release key and installs over earlier North releases.' || '**Test build:** no release signing key is configured for this repository yet, so this APK is signed with the shared debug key. It will not update over a release-signed install.' }}
 
             See `SHA256SUMS.txt` to verify the download.
           files: dist/*
