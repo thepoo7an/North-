@@ -9,12 +9,18 @@ out vec2 vTex;
 void main() { gl_Position = aPos; vTex = (uTexMatrix * aTex).xy; }
 """
 
-    const val FRAGMENT = """#version 300 es
-#extension GL_OES_EGL_image_external_essl3 : require
+    /** [external] = camera OES texture (preview); false = regular 2D texture (captured photo). */
+    fun fragment(external: Boolean): String =
+        (if (external) "#version 300 es\n#extension GL_OES_EGL_image_external_essl3 : require\n"
+         else "#version 300 es\n") +
+        BODY.replace("SAMPLER", if (external) "samplerExternalOES" else "sampler2D")
+
+    private const val BODY = """
 precision highp float;
 in vec2 vTex;
 out vec4 outColor;
-uniform samplerExternalOES uTex;
+uniform SAMPLER uTex;
+uniform float uScale; // output size / reference size, keeps grain + halation consistent from preview to full res
 uniform vec2 uTexel;
 uniform float uTime;
 uniform float uExposure, uContrast, uSaturation, uWarmth, uTint, uFade, uHalation, uVignette, uGrain;
@@ -30,7 +36,7 @@ void main() {
         vec3 glow = vec3(0.0);
         for (int i = 0; i < 8; i++) {
             float a = float(i) * 0.785398;
-            vec2 o = vec2(cos(a), sin(a)) * uTexel * 9.0;
+            vec2 o = vec2(cos(a), sin(a)) * uTexel * 9.0 * uScale;
             vec3 s = texture(uTex, vTex + o).rgb;
             glow += max(s - 0.7, 0.0);
         }
@@ -52,7 +58,7 @@ void main() {
     c *= 1.0 - uVignette * smoothstep(0.25, 0.8, length(d) * 1.2);
 
     // Luminance-weighted film grain, strongest in midtones
-    float n = hash(gl_FragCoord.xy + fract(uTime) * 1000.0) - 0.5;
+    float n = hash(floor(gl_FragCoord.xy / max(uScale, 1.0)) + fract(uTime) * 1000.0) - 0.5;
     float w = 1.0 - abs(luma(c) - 0.5) * 1.4;
     c += n * uGrain * 0.22 * max(w, 0.2);
 

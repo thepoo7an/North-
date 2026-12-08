@@ -18,7 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import android.widget.Toast
+import ir.thepoo7an.north.camera.PhotoCapture
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +38,10 @@ fun CameraScreen(vm: CameraViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
     var renderer by remember { mutableStateOf<FilmRenderer?>(null) }
+    val context = LocalContext.current
+    val camera = remember { CameraController(context) }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.layers, renderer) { renderer?.values = state.layers.resolve() }
 
@@ -42,7 +50,6 @@ fun CameraScreen(vm: CameraViewModel = viewModel()) {
             AndroidView(factory = { ctx ->
                 GLSurfaceView(ctx).apply {
                     setEGLContextClientVersion(3)
-                    val camera = CameraController(ctx)
                     val r = FilmRenderer(this) { tex -> post { camera.bind(owner, tex) } }
                     setRenderer(r)
                     renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
@@ -68,7 +75,15 @@ fun CameraScreen(vm: CameraViewModel = viewModel()) {
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = vm::toggleEditor) { Icon(Icons.Default.Tune, null, tint = Color.White) }
             Box(Modifier.size(72.dp).border(4.dp, Color.White, CircleShape).padding(6.dp)
-                .clip(CircleShape).background(Color.White).clickable { /* TODO phase 1.2: processed capture */ })
+                .clip(CircleShape).background(if (busy) Color.Gray else Color.White).clickable(enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        val msg = runCatching { PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers.resolve()) }
+                            .fold({ "Saved to Pictures/North" }, { "Capture failed: ${it.message}" })
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        busy = false
+                    }
+                })
             Spacer(Modifier.size(48.dp))
         }
     }

@@ -33,7 +33,7 @@ class FilmRenderer(
     private val uv = floatBuf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        program = link(FilmShader.VERTEX, FilmShader.FRAGMENT)
+        program = link(FilmShader.VERTEX, FilmShader.fragment(external = true))
         val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0); texId = ids[0]
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
@@ -57,6 +57,7 @@ class FilmRenderer(
         GLES30.glUniform1i(loc("uTex"), 0)
         GLES30.glUniformMatrix4fv(loc("uTexMatrix"), 1, false, texMatrix, 0)
         GLES30.glUniform2f(loc("uTexel"), 1f / width, 1f / height)
+        GLES30.glUniform1f(loc("uScale"), maxOf(width, height) / REF_SIZE)
         GLES30.glUniform1f(loc("uTime"), (System.nanoTime() - start) / 1e9f)
         values.forEach { (t, v) -> GLES30.glUniform1f(loc("u" + t.name), v) }
         attr("aPos", quad); attr("aTex", uv)
@@ -73,6 +74,7 @@ class FilmRenderer(
     }
 
     companion object {
+        const val REF_SIZE = 1600f
         fun floatBuf(vararg f: Float) = ByteBuffer.allocateDirect(f.size * 4).order(ByteOrder.nativeOrder())
             .asFloatBuffer().apply { put(f); position(0) }
 
