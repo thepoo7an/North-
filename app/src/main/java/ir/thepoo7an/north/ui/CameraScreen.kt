@@ -18,13 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -157,13 +150,13 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                         GlassPill(if (back) "Back" else "Selfie", onClick = { if (!recording) back = !back })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GlassIcon(
-                                if (flash) Icons.Default.FlashOn else Icons.Default.FlashOff,
+                                NorthIcons.Flash,
                                 if (flash) "Flash on" else "Flash off",
                                 onClick = { flash = !flash }, selected = flash,
                             )
-                            GlassIcon(Icons.Default.Menu, "Grid", onClick = { grid = !grid }, selected = grid)
+                            GlassIcon(NorthIcons.Grid, "Grid", onClick = { grid = !grid }, selected = grid)
                             GlassIcon(
-                                Icons.Default.PhotoCamera,
+                                if (video) NorthIcons.Video else NorthIcons.Camera,
                                 if (video) "Switch to photo" else "Switch to video",
                                 onClick = { if (!recording) video = !video }, selected = video,
                             )
@@ -205,7 +198,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                                 GlassPill("24 fps", selected = true, onClick = { })
                             }
                         }
-                        GlassIcon(Icons.Default.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
+                        GlassIcon(NorthIcons.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
                             selected = sheetOpen)
                     }
                 }
@@ -221,7 +214,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundAction(Icons.Default.Add, "Open a photo", onClick = onOpenGallery, size = 50.dp)
+            RoundAction(NorthIcons.Library, "Open a photo", onClick = onOpenGallery, size = 50.dp)
             ShutterButton(video = video, recording = recording, busy = busy, onClick = {
                 if (video) {
                     if (recording) { camera.stopRecording(); recording = false; return@ShutterButton }
@@ -263,7 +256,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                     busy = false
                 }
             })
-            RoundAction(Icons.Default.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
+            RoundAction(NorthIcons.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
                 selected = sheetOpen, size = 50.dp)
         }
     }
@@ -369,7 +362,7 @@ private fun LayerSheet(vm: CameraViewModel, state: CameraUiState, onClose: () ->
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             SegmentedTabs(listOf("Layers", "Presets"), tab, onSelect = { tab = it })
             Spacer(Modifier.weight(1f))
-            GlassIcon(Icons.Default.Close, "Close", onClick = onClose, size = 30.dp)
+            GlassIcon(NorthIcons.X, "Close", onClick = onClose, size = 30.dp)
         }
         if (tab == 0) LayerEditor(vm, state) else PresetLibrary(vm, state)
     }

@@ -11,9 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -82,7 +79,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassIcon(Icons.AutoMirrored.Filled.ArrowBack, "Back", onClick = onClose, size = 38.dp)
+            GlassIcon(NorthIcons.Back, "Back", onClick = onClose, size = 38.dp)
             Text("Edit", color = NorthColors.Cream, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             ExportButton(exporting = exporting, enabled = source != null) {
                 exporting = true
@@ -154,7 +151,7 @@ private fun ExportButton(exporting: Boolean, enabled: Boolean, onClick: () -> Un
         if (exporting) {
             CircularProgressIndicator(Modifier.size(14.dp), color = NorthColors.Black, strokeWidth = 2.dp)
         } else {
-            Icon(Icons.Default.Check, null, tint = NorthColors.Black, modifier = Modifier.size(16.dp))
+            Icon(NorthIcons.Check, null, tint = NorthColors.Black, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(6.dp))
         Text("Save", color = NorthColors.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium)
