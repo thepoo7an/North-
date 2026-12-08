@@ -35,7 +35,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.thepoo7an.north.camera.CameraController
 import ir.thepoo7an.north.effects.EffectType
 import ir.thepoo7an.north.effects.Presets
-import ir.thepoo7an.north.effects.resolve
 import ir.thepoo7an.north.gl.FilmRenderer
 
 @Composable
