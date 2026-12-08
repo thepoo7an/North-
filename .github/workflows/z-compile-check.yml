@@ -1,9 +1,7 @@
 name: z-compile-check
-# Pull-request-only compiler: this repo's `build` workflow treats every branch push as
-# trusted (it force-moves the `dev` tag and rewrites the dev release), so untrusted
-# branches are verified through a pull request instead. Delete once `build` is gated
-# on main. The error output is published as a check-run annotation because the raw
-# job log is not readable from here.
+# Pull-request compiler: `build.yml` treats every branch push as trusted (force-moves the
+# `dev` tag, rewrites the dev release), so this branch is verified through a PR instead.
+# Compiler errors are published as check-run annotations because job logs are unreadable here.
 on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -17,30 +15,26 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
-      - name: Compile
-        id: build
-        run: |
-          set +e
-          gradle :app:compileDebugKotlin > /tmp/out.txt 2>&1
-          echo "code=$?" >> "$GITHUB_OUTPUT"
-          grep -E "^e: |^w: .*(unused|deprecat)|FAILURE" /tmp/out.txt | head -60 > /tmp/clean.txt
-          tail -40 /tmp/out.txt >> /tmp/clean.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: compile-log, path: /tmp/out.txt }
-      # TEMP: make assembleDebug's own failure reason visible as a check-run annotation.
-      - name: Explain assembleDebug failure
-        if: always()
+      - name: Build (report)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           set +e
-          gradle :app:assembleDebug > /tmp/assemble.txt 2>&1; code=$?
-          reason=$(grep -A6 "What went wrong" /tmp/assemble.txt | head -8 | tr '\n' ' ')
-          [ -z "$reason" ] && reason=$(tail -5 /tmp/assemble.txt | tr '\n' ' ')
-          cat > /tmp/ann.json <<JSON
-          {"name":"assembleDebug","head_sha":"${{ github.event.pull_request.head.sha }}","status":"completed",
-           "conclusion":"$([ $code -eq 0 ] && echo success || echo failure)",
-           "output":{"title":"assembleDebug exit $code","summary":"${reason//\"/\'}"}}
-          JSON
-          gh api -X POST "repos/${{ github.repository }}/check-runs" -H "Accept: application/vnd.github+json" --input /tmp/ann.json >/dev/null || echo "annotation post failed"
+          gradle :app:assembleDebug > /tmp/out.txt 2>&1; code=$?
+          grep -E "^e: " /tmp/out.txt | head -40 > /tmp/msg.txt
+          grep -A8 "What went wrong" /tmp/out.txt | head -10 >> /tmp/msg.txt
+          [ -s /tmp/msg.txt ] || tail -15 /tmp/out.txt > /tmp/msg.txt
+          python3 - "$code" <<'PY'
+          import json, os, sys, subprocess
+          code = int(sys.argv[1])
+          msg = open("/tmp/msg.txt").read()[:60000]
+          sha = os.environ.get("SHA") or subprocess.check_output(
+              ["gh", "api", "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}",
+               "-q", ".head.sha"]).decode().strip()
+          payload = {"name": "assembleDebug", "head_sha": sha, "status": "completed",
+                     "conclusion": "success" if code == 0 else "failure",
+                     "output": {"title": f"assembleDebug exit {code}", "summary": msg}}
+          open("/tmp/ann.json", "w").write(json.dumps(payload))
+          PY
+          gh api -X POST "repos/${{ github.repository }}/check-runs" -H "Accept: application/vnd.github+json" --input /tmp/ann.json > /dev/null
+          echo "--- errors ---"; cat /tmp/msg.txt
           exit $code
