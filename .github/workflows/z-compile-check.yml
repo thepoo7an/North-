@@ -12,11 +12,12 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - name: Build (report)
         env: { GH_TOKEN: "${{ github.token }}" }
+        continue-on-error: false
         run: |
           set +e
           gradle :app:assembleRelease -PversionName=99.0.0 -PversionCode=990000 > /tmp/out.txt 2>&1; code=$?
-          grep -E "^e: |^w: file|error:|What went wrong|FAILURE" -A3 /tmp/out.txt | head -80 > /tmp/msg.txt
-          [ -s /tmp/msg.txt ] || tail -25 /tmp/out.txt > /tmp/msg.txt
+          grep -E "^e: |^w: file|error:|What went wrong|Caused by|⛔|FAILURE" -A6 /tmp/out.txt | head -140 > /tmp/msg.txt
+          [ -s /tmp/msg.txt ] || head -120 /tmp/out.txt > /tmp/msg.txt
           python3 - "$code" <<'PY'
           import json, subprocess
           code = int(__import__("sys").argv[1])
