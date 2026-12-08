@@ -52,12 +52,14 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     var sizeIndex by remember { mutableStateOf(0) }
     var natural by remember { mutableStateOf(false) }
     var grid by remember { mutableStateOf(false) }
+    var video by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(false) }
     val photoSize = caps.sizes.getOrNull(sizeIndex)?.size
 
     // (Re)bind whenever the GL surface, lens or photo size changes.
-    LaunchedEffect(texture, back, photoSize, natural) {
+    LaunchedEffect(texture, back, photoSize, natural, video) {
         val tex = texture ?: return@LaunchedEffect
-        camera.bind(owner, tex, back, photoSize, natural) { c ->
+        camera.bind(owner, tex, back, photoSize, natural, video) { c ->
             if (c.sizes != caps.sizes) sizeIndex = 0
             caps = c
         }
@@ -88,7 +90,8 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                 detectTapGestures { o -> camera.focus(o.x / size.width, o.y / size.height, caps.sensorRotation) }
             })
             Row(Modifier.align(Alignment.TopCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                caps.sizes.getOrNull(sizeIndex)?.let { ps ->
+                if (!recording) Pill(if (video) "Video" else "Photo") { video = !video }
+                if (!video) caps.sizes.getOrNull(sizeIndex)?.let { ps ->
                     Pill(ps.label) { sizeIndex = (sizeIndex + 1) % caps.sizes.size }
                 }
                 Pill(if (natural) "Natural \u2713" else "Natural") { natural = !natural }
@@ -106,7 +109,27 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = vm::toggleEditor) { Icon(Icons.Default.Tune, null, tint = Color.White) }
             Box(Modifier.size(72.dp).border(4.dp, Color.White, CircleShape).padding(6.dp)
-                .clip(CircleShape).background(if (busy) Color.Gray else Color.White).clickable(enabled = !busy) {
+                .clip(if (recording) RoundedCornerShape(8.dp) else CircleShape)
+                .background(if (busy) Color.Gray else if (video) Color(0xFFE53935) else Color.White).clickable(enabled = !busy) {
+                    if (video) {
+                        if (recording) { camera.stopRecording(); recording = false; return@clickable }
+                        val audio = androidx.core.content.ContextCompat.checkSelfPermission(context,
+                            android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        val layers = state.layers
+                        recording = true
+                        camera.startRecording(audio) { file ->
+                            if (file == null) { Toast.makeText(context, "Recording failed", Toast.LENGTH_SHORT).show(); return@startRecording }
+                            busy = true
+                            scope.launch {
+                                val msg = runCatching { ir.thepoo7an.north.video.VideoFilm.exportToGallery(context, android.net.Uri.fromFile(file), layers) }
+                                    .fold({ "Saved to Movies/North" }, { "Export failed: ${it.message}" })
+                                file.delete()
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                busy = false
+                            }
+                        }
+                        return@clickable
+                    }
                     busy = true
                     scope.launch {
                         val msg = runCatching { PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers) }

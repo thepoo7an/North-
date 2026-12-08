@@ -12,7 +12,17 @@ import android.view.Surface
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import android.util.Range
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
@@ -45,9 +55,28 @@ data class CameraCaps(
 class CameraController(private val context: Context) {
     var imageCapture: ImageCapture = buildCapture(null, false); private set
     private var camera: Camera? = null
+    var videoCapture: VideoCapture<Recorder>? = null; private set
+    private var recording: Recording? = null
+    val isRecording get() = recording != null
+
+    /** Records to a temp file; [onDone] gets the file once finalized (null on error). */
+    @SuppressLint("MissingPermission")
+    fun startRecording(withAudio: Boolean, onDone: (java.io.File?) -> Unit) {
+        val vc = videoCapture ?: return
+        val file = java.io.File(context.cacheDir, "north_rec_${System.currentTimeMillis()}.mp4")
+        recording = vc.output.prepareRecording(context, FileOutputOptions.Builder(file).build())
+            .apply { if (withAudio) withAudioEnabled() }
+            .start(ContextCompat.getMainExecutor(context)) { e ->
+                if (e is VideoRecordEvent.Finalize) {
+                    recording = null
+                    onDone(if (e.hasError() && e.error != VideoRecordEvent.Finalize.ERROR_NONE && !file.exists()) null else file)
+                }
+            }
+    }
+    fun stopRecording() { recording?.stop() }
     private var preview: Preview? = null
 
-    fun bind(owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?, natural: Boolean, onCaps: (CameraCaps) -> Unit) {
+    fun bind(owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?, natural: Boolean, video: Boolean, onCaps: (CameraCaps) -> Unit) {
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             val provider = future.get()
@@ -60,7 +89,16 @@ class CameraController(private val context: Context) {
             imageCapture = buildCapture(photoSize, natural)
             val selector = if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
             provider.unbindAll()
-            val cam = provider.bindToLifecycle(owner, selector, p, imageCapture)
+            // Video mode binds 4:3, 24 fps recording instead of the still capture (like West).
+            val cam = if (video) {
+                val recorder = Recorder.Builder()
+                    .setQualitySelector(QualitySelector.fromOrderedList(listOf(Quality.FHD, Quality.HD),
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+                    .setAspectRatio(AspectRatio.RATIO_4_3)
+                    .build()
+                videoCapture = VideoCapture.Builder(recorder).setTargetFrameRate(Range(24, 24)).build()
+                provider.bindToLifecycle(owner, selector, p, videoCapture)
+            } else provider.bindToLifecycle(owner, selector, p, imageCapture)
             camera = cam; preview = p
             onCaps(readCaps(cam))
         }, ContextCompat.getMainExecutor(context))

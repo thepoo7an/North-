@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val perms = buildList {
                     add(Manifest.permission.CAMERA)
+                    add(Manifest.permission.RECORD_AUDIO)
                     if (Build.VERSION.SDK_INT < 29) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 }.toTypedArray()
                 val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
