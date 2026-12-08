@@ -16,6 +16,14 @@ android {
         versionName = (project.findProperty("versionName") as String?) ?: "0.1.0-dev"
     }
     signingConfigs {
+        // Shared debug key so test builds from CI install over each other (not for release).
+        getByName("debug") {
+            storeFile = file("debug.p12")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "northdebug"
+            keyPassword = "android"
+        }
         create("release") {
             val ks = System.getenv("NORTH_KEYSTORE_PATH")
             if (ks != null) {

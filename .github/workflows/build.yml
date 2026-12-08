@@ -1,5 +1,7 @@
 name: build
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   assemble:
     runs-on: ubuntu-latest
@@ -12,3 +14,13 @@ jobs:
       - run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with: { name: north-debug, path: app/build/outputs/apk/debug/*.apk }
+      # Every push to main refreshes the "dev" pre-release with an installable test APK.
+      - name: Publish test APK
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp app/build/outputs/apk/debug/*.apk North-dev.apk
+          git tag -f dev && git push -f origin dev
+          gh release view dev >/dev/null 2>&1 || gh release create dev --prerelease --title "North test build" --notes "Latest test build from main (debug). Not a public release."
+          gh release edit dev --prerelease --notes "Test build from main, commit ${GITHUB_SHA::7}. Debug build, not a public release."
+          gh release upload dev North-dev.apk --clobber
