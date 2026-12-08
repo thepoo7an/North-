@@ -25,6 +25,8 @@ import android.widget.Toast
 import ir.thepoo7an.north.camera.PhotoCapture
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +45,24 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     val camera = remember { CameraController(context) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var texture by remember { mutableStateOf<android.graphics.SurfaceTexture?>(null) }
+    var back by remember { mutableStateOf(true) }
+    var caps by remember { mutableStateOf(ir.thepoo7an.north.camera.CameraCaps()) }
+    var sizeIndex by remember { mutableStateOf(0) }
+    var pro by remember { mutableStateOf(ProSettings()) }
+    var showPro by remember { mutableStateOf(false) }
+    val photoSize = caps.sizes.getOrNull(sizeIndex)?.size
+
+    // (Re)bind whenever the GL surface, lens or photo size changes.
+    LaunchedEffect(texture, back, photoSize) {
+        val tex = texture ?: return@LaunchedEffect
+        camera.bind(owner, tex, back, photoSize) { c ->
+            if (c.sizes != caps.sizes) sizeIndex = 0
+            caps = c
+            camera.setExposureIndex(pro.ev); camera.setManual(pro.iso, pro.shutterNs)
+        }
+    }
+    LaunchedEffect(pro) { camera.setExposureIndex(pro.ev); camera.setManual(pro.iso, pro.shutterNs) }
 
     LaunchedEffect(state.layers, renderer) { renderer?.layers = state.layers }
 
@@ -51,13 +71,24 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
             AndroidView(factory = { ctx ->
                 GLSurfaceView(ctx).apply {
                     setEGLContextClientVersion(3)
-                    val r = FilmRenderer(this) { tex -> post { camera.bind(owner, tex) } }
+                    val r = FilmRenderer(this) { tex -> post { texture = tex } }
                     setRenderer(r)
                     renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
                     renderer = r
                 }
             }, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().pointerInput(caps) {
+                detectTapGestures { o -> camera.focus(o.x / size.width, o.y / size.height, caps.sensorRotation) }
+            })
+            Row(Modifier.align(Alignment.TopCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                caps.sizes.getOrNull(sizeIndex)?.let { ps ->
+                    Pill(ps.label) { sizeIndex = (sizeIndex + 1) % caps.sizes.size }
+                }
+                Pill(if (showPro) "PRO \u2713" else "PRO") { showPro = !showPro }
+                Pill(if (back) "Back" else "Front") { back = !back; pro = ProSettings() }
+            }
         }
+        if (showPro) ProControls(caps, pro) { pro = it }
 
         Spacer(Modifier.height(12.dp))
         PresetRow(vm, state)
@@ -140,4 +171,10 @@ internal fun PresetRow(vm: CameraViewModel, state: CameraUiState) {
             confirmButton = { TextButton(onClick = { vm.deletePreset(p); confirmDelete = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } })
     }
+}
+
+@Composable
+private fun Pill(text: String, onClick: () -> Unit) {
+    Text(text, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(50))
+        .background(Color(0x66000000)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
 }
