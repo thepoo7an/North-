@@ -1,7 +1,9 @@
 name: build
 on: [push, pull_request, workflow_dispatch]
+# Only main may push the `dev` tag / rewrite the dev release. Feature branches and pull
+# requests just compile: a token with contents:write on every branch is unnecessary risk.
 permissions:
-  contents: write
+  contents: read
 jobs:
   assemble:
     runs-on: ubuntu-latest
@@ -17,6 +19,8 @@ jobs:
       # Every push to main refreshes the "dev" pre-release with an installable test APK.
       - name: Publish test APK
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        permissions:
+          contents: write
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cp app/build/outputs/apk/debug/*.apk North-dev.apk
