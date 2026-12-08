@@ -19,14 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Adjust
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.Grid3x3
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -163,10 +161,10 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                                 if (flash) "Flash on" else "Flash off",
                                 onClick = { flash = !flash }, selected = flash,
                             )
-                            GlassIcon(Icons.Default.Grid3x3, "Grid", onClick = { grid = !grid }, selected = grid)
+                            GlassIcon(Icons.Default.Menu, "Grid", onClick = { grid = !grid }, selected = grid)
                             GlassIcon(
-                                if (video) Icons.Default.Videocam else Icons.Default.PhotoCamera,
-                                "Photo or video",
+                                Icons.Default.PhotoCamera,
+                                if (video) "Switch to photo" else "Switch to video",
                                 onClick = { if (!recording) video = !video }, selected = video,
                             )
                         }
@@ -207,7 +205,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                                 GlassPill("24 fps", selected = true, onClick = { })
                             }
                         }
-                        GlassIcon(Icons.Default.Adjust, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
+                        GlassIcon(Icons.Default.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
                             selected = sheetOpen)
                     }
                 }
@@ -223,7 +221,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundAction(Icons.Default.PhotoLibrary, "Open a photo", onClick = onOpenGallery, size = 50.dp)
+            RoundAction(Icons.Default.Add, "Open a photo", onClick = onOpenGallery, size = 50.dp)
             ShutterButton(video = video, recording = recording, busy = busy, onClick = {
                 if (video) {
                     if (recording) { camera.stopRecording(); recording = false; return@ShutterButton }
@@ -265,7 +263,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                     busy = false
                 }
             })
-            RoundAction(Icons.Default.Adjust, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
+            RoundAction(Icons.Default.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
                 selected = sheetOpen, size = 50.dp)
         }
     }

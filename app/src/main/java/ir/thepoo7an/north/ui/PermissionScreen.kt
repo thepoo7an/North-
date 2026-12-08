@@ -6,7 +6,7 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -56,7 +56,7 @@ fun PermissionScreen(permanentlyDenied: Boolean, onRetry: () -> Unit, onOpenGall
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onOpenGallery, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+            Icon(Icons.Default.Menu, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Edit a photo instead", color = NorthColors.Cream)
         }
