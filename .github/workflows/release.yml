@@ -1,0 +1,51 @@
+name: release
+# Push a tag like v0.2.0 on main to publish a signed APK as a GitHub Release.
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.NORTH_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.NORTH_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.NORTH_KEY_ALIAS }}
+          KK: ${{ secrets.NORTH_KEY_PASSWORD }}
+        run: |
+          for v in KS KP KA KK; do [ -n "${!v}" ] || { echo "::error::Missing signing secret ($v). See docs/RELEASING.md"; exit 1; }; done
+      - name: Version from tag
+        id: v
+        run: |
+          name="${GITHUB_REF_NAME#v}"
+          IFS=. read -r ma mi pa <<< "${name%%-*}"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$((ma * 10000 + mi * 100 + pa))" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Build signed APK
+        env:
+          NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD }}
+          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS }}
+          NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.NORTH_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/north.jks"
+          export NORTH_KEYSTORE_PATH="$RUNNER_TEMP/north.jks"
+          gradle :app:assembleRelease -PversionName=${{ steps.v.outputs.name }} -PversionCode=${{ steps.v.outputs.code }}
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/North-${{ steps.v.outputs.name }}.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          rm -f "$RUNNER_TEMP/north.jks"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: North ${{ steps.v.outputs.name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: dist/*
