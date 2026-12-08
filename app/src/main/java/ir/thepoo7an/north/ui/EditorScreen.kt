@@ -82,7 +82,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
                 ?: CircularProgressIndicator(color = Color.White)
         }
         Spacer(Modifier.height(8.dp))
-        PresetRow(state.preset) { vm.selectPreset(it) }
+        PresetRow(vm, state)
         if (state.editing) Column(Modifier.heightIn(max = 280.dp)) { LayerEditor(vm, state) }
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center) {
             IconButton(onClick = vm::toggleEditor) { Icon(Icons.Default.Tune, null, tint = Color.White) }

@@ -5,6 +5,7 @@ import android.opengl.GLES30
 import android.opengl.Matrix
 import ir.thepoo7an.north.effects.EffectLayer
 import ir.thepoo7an.north.effects.EffectType
+import ir.thepoo7an.north.effects.Luts
 
 /**
  * Multi-pass renderer: every enabled layer is its own pass, ping-ponging between two
@@ -18,6 +19,9 @@ class FilmPipeline {
     private val quad = FilmRenderer.floatBuf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
     private val uv = FilmRenderer.floatBuf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
     private val start = System.nanoTime()
+
+    private val lutTextures = mutableMapOf<String, Pair<Int, Int>>() // id -> (texture, size)
+    private var emptyLut = 0
 
     private val tex = IntArray(2)
     private val fbo = IntArray(2)
@@ -48,8 +52,14 @@ class FilmPipeline {
             GLES30.glUniform2f(loc("uTexel"), 1f / width, 1f / height)
             GLES30.glUniform1f(loc("uScale"), maxOf(width, height) / FilmRenderer.REF_SIZE)
             GLES30.glUniform1f(loc("uTime"), ((System.nanoTime() - start) / 1e9f) + i * 0.37f)
+            val lut = layer?.takeIf { it.type == EffectType.Lut }?.lut?.let(::lutTexture)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lut?.first ?: emptyLutTexture())
+            GLES30.glUniform1i(loc("uLutTex"), 1)
+            GLES30.glUniform1f(loc("uLutSize"), (lut?.second ?: 2).toFloat())
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             EffectType.entries.forEach { t ->
-                val v = if (layer?.type == t) layer.amount.coerceIn(t.min, t.max) else t.neutral
+                val v = if (layer?.type == t && (t != EffectType.Lut || lut != null)) layer.amount.coerceIn(t.min, t.max) else t.neutral
                 GLES30.glUniform1f(loc("u" + t.name), v)
             }
             attr(program, "aPos", quad); attr(program, "aTex", uv)
@@ -57,7 +67,31 @@ class FilmPipeline {
         }
     }
 
+    private fun lutTexture(id: String): Pair<Int, Int>? = lutTextures[id] ?: Luts.get(id)?.let { l ->
+        upload3d(l.size, l.toRgba8()).let { (it to l.size) }.also { lutTextures[id] = it }
+    }
+
+    private fun emptyLutTexture(): Int {
+        if (emptyLut == 0) emptyLut = upload3d(2, java.nio.ByteBuffer.allocateDirect(2 * 2 * 2 * 4))
+        return emptyLut
+    }
+
+    private fun upload3d(size: Int, data: java.nio.ByteBuffer): Int {
+        val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, ids[0])
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        for (w in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_TEXTURE_WRAP_R))
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, w, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage3D(GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGBA8, size, size, size, 0,
+            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, data)
+        return ids[0]
+    }
+
     fun release() {
+        lutTextures.values.forEach { GLES30.glDeleteTextures(1, intArrayOf(it.first), 0) }; lutTextures.clear()
+        if (emptyLut != 0) { GLES30.glDeleteTextures(1, intArrayOf(emptyLut), 0); emptyLut = 0 }
         if (w != 0) { GLES30.glDeleteFramebuffers(2, fbo, 0); GLES30.glDeleteTextures(2, tex, 0) }
         GLES30.glDeleteProgram(programOes); GLES30.glDeleteProgram(program2d)
         w = 0; h = 0

@@ -1,9 +1,12 @@
 package ir.thepoo7an.north.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import ir.thepoo7an.north.effects.EffectLayer
 import ir.thepoo7an.north.effects.EffectType
+import ir.thepoo7an.north.effects.Luts
 import ir.thepoo7an.north.effects.Preset
+import ir.thepoo7an.north.effects.PresetStore
 import ir.thepoo7an.north.effects.Presets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,23 +15,51 @@ import kotlinx.coroutines.flow.update
 data class CameraUiState(
     val preset: Preset = Presets.all[1],
     val layers: List<EffectLayer> = Presets.all[1].layers,
+    val userPresets: List<Preset> = emptyList(),
     val editing: Boolean = false,
-)
+) {
+    val presets: List<Preset> get() = Presets.all + userPresets
+}
 
-class CameraViewModel : ViewModel() {
-    private val _state = MutableStateFlow(CameraUiState())
+class CameraViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = PresetStore(app)
+    private val _state = MutableStateFlow(CameraUiState(userPresets = store.load()))
     val state = _state.asStateFlow()
 
     fun selectPreset(p: Preset) = _state.update { it.copy(preset = p, layers = p.layers) }
     fun toggleEditor() = _state.update { it.copy(editing = !it.editing) }
 
-    fun addLayer(t: EffectType) = _state.update { it.copy(layers = it.layers + EffectLayer(t, (t.max - t.neutral) / 3f)) }
+    fun addLayer(t: EffectType) = _state.update {
+        val layer = if (t == EffectType.Lut) EffectLayer(t, 1f, lut = Luts.builtIn.first().id)
+                    else EffectLayer(t, (t.max - t.neutral) / 3f)
+        it.copy(layers = it.layers + layer)
+    }
     fun removeLayer(i: Int) = _state.update { it.copy(layers = it.layers.filterIndexed { j, _ -> j != i }) }
-    fun setAmount(i: Int, v: Float) = _state.update { s ->
-        s.copy(layers = s.layers.mapIndexed { j, l -> if (j == i) l.copy(amount = v) else l })
+    fun setAmount(i: Int, v: Float) = edit(i) { it.copy(amount = v) }
+    fun toggleLayer(i: Int) = edit(i) { it.copy(enabled = !it.enabled) }
+    /** Steps a Film layer to the next LUT in the library. */
+    fun nextLut(i: Int) = edit(i) { l ->
+        val all = Luts.all(); val k = all.indexOfFirst { it.id == l.lut }
+        l.copy(lut = all[(k + 1).mod(all.size)].id)
     }
     fun move(i: Int, up: Boolean) = _state.update { s ->
         val j = if (up) i - 1 else i + 1
         if (j !in s.layers.indices) s else s.copy(layers = s.layers.toMutableList().apply { add(j, removeAt(i)) })
+    }
+
+    fun savePreset(name: String) = _state.update { s ->
+        val p = Preset(name.trim().ifEmpty { "My preset" }, s.layers, custom = true)
+        val list = s.userPresets.filterNot { it.name == p.name } + p
+        store.save(list)
+        s.copy(userPresets = list, preset = p)
+    }
+    fun deletePreset(p: Preset) = _state.update { s ->
+        val list = s.userPresets - p
+        store.save(list)
+        s.copy(userPresets = list)
+    }
+
+    private fun edit(i: Int, f: (EffectLayer) -> EffectLayer) = _state.update { s ->
+        s.copy(layers = s.layers.mapIndexed { j, l -> if (j == i) f(l) else l })
     }
 }

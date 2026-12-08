@@ -20,16 +20,23 @@ precision highp float;
 in vec2 vTex;
 out vec4 outColor;
 uniform SAMPLER uTex;
+uniform highp sampler3D uLutTex;
+uniform float uLutSize;
 uniform float uScale; // output size / reference size, keeps grain + halation consistent from preview to full res
 uniform vec2 uTexel;
 uniform float uTime;
-uniform float uExposure, uContrast, uSaturation, uWarmth, uTint, uFade, uHalation, uVignette, uGrain;
+uniform float uLut, uExposure, uContrast, uSaturation, uWarmth, uTint, uFade, uHalation, uVignette, uGrain;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
 void main() {
     vec3 c = texture(uTex, vTex).rgb;
+
+    if (uLut > 0.0) {
+        vec3 coord = clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
+        c = mix(c, texture(uLutTex, coord).rgb, uLut);
+    }
 
     // Halation: warm glow bleeding from highlights
     if (uHalation > 0.0) {

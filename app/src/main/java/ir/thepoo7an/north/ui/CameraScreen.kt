@@ -4,6 +4,7 @@ import android.opengl.GLSurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,7 +60,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
         }
 
         Spacer(Modifier.height(12.dp))
-        PresetRow(state.preset) { vm.selectPreset(it) }
+        PresetRow(vm, state)
 
         if (state.editing) LayerEditor(vm, state) else Spacer(Modifier.weight(1f))
 
@@ -81,12 +82,17 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ColumnScope.LayerEditor(vm: CameraViewModel, state: CameraUiState) {
     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
         state.layers.forEachIndexed { i, l ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(l.type.label, color = Color.White, modifier = Modifier.width(84.dp))
+                val label = if (l.type == EffectType.Lut) ir.thepoo7an.north.effects.Luts.get(l.lut)?.name ?: "Film" else l.type.label
+                Text(label, color = if (l.enabled) Color.White else Color.Gray,
+                    modifier = Modifier.width(84.dp).combinedClickable(
+                        onClick = { if (l.type == EffectType.Lut) vm.nextLut(i) },
+                        onLongClick = { vm.toggleLayer(i) }))
                 Slider(value = l.amount, onValueChange = { vm.setAmount(i, it) },
                     valueRange = l.type.min..l.type.max, modifier = Modifier.weight(1f))
                 IconButton(onClick = { vm.move(i, true) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, null, tint = Color.White) }
@@ -101,15 +107,37 @@ internal fun ColumnScope.LayerEditor(vm: CameraViewModel, state: CameraUiState) 
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun PresetRow(selected: ir.thepoo7an.north.effects.Preset, onSelect: (ir.thepoo7an.north.effects.Preset) -> Unit) {
+internal fun PresetRow(vm: CameraViewModel, state: CameraUiState) {
+    var naming by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf<ir.thepoo7an.north.effects.Preset?>(null) }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(Presets.all) { p ->
-            val sel = p == selected
+        items(state.presets) { p ->
+            val sel = p == state.preset
             Text(p.name, color = if (sel) Color.Black else Color.White,
                 modifier = Modifier.clip(RoundedCornerShape(50))
                     .background(if (sel) Color.White else Color(0x22FFFFFF))
-                    .clickable { onSelect(p) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                    .combinedClickable(onClick = { vm.selectPreset(p) },
+                        onLongClick = { if (p.custom) confirmDelete = p })
+                    .padding(horizontal = 14.dp, vertical = 8.dp))
         }
+        item {
+            Text("+ Save", color = Color.White, modifier = Modifier.clip(RoundedCornerShape(50))
+                .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
+                .clickable { name = ""; naming = true }.padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+    }
+    if (naming) AlertDialog(onDismissRequest = { naming = false },
+        title = { Text("Save preset") },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
+        confirmButton = { TextButton(onClick = { vm.savePreset(name); naming = false }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } })
+    confirmDelete?.let { p ->
+        AlertDialog(onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete \"${p.name}\"?") },
+            confirmButton = { TextButton(onClick = { vm.deletePreset(p); confirmDelete = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } })
     }
 }
