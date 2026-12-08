@@ -5,7 +5,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.view.Surface
-import ir.thepoo7an.north.effects.EffectType
+import ir.thepoo7an.north.effects.EffectLayer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
@@ -20,20 +20,17 @@ class FilmRenderer(
     private val onSurfaceReady: (SurfaceTexture) -> Unit,
 ) : GLSurfaceView.Renderer {
 
-    @Volatile var values: Map<EffectType, Float> = EffectType.entries.associateWith { it.neutral }
+    @Volatile var layers: List<EffectLayer> = emptyList()
+    private var pipeline: FilmPipeline? = null
 
-    private var program = 0
     private var texId = 0
     private lateinit var surfaceTexture: SurfaceTexture
     private val texMatrix = FloatArray(16)
     private var width = 1; private var height = 1
-    private val start = System.nanoTime()
 
-    private val quad = floatBuf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
-    private val uv = floatBuf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        program = link(FilmShader.VERTEX, FilmShader.fragment(external = true))
+        pipeline = FilmPipeline()
         val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0); texId = ids[0]
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
@@ -51,27 +48,10 @@ class FilmRenderer(
     override fun onDrawFrame(gl: GL10?) {
         surfaceTexture.updateTexImage()
         surfaceTexture.getTransformMatrix(texMatrix)
-        GLES30.glUseProgram(program)
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId)
-        GLES30.glUniform1i(loc("uTex"), 0)
-        GLES30.glUniformMatrix4fv(loc("uTexMatrix"), 1, false, texMatrix, 0)
-        GLES30.glUniform2f(loc("uTexel"), 1f / width, 1f / height)
-        GLES30.glUniform1f(loc("uScale"), maxOf(width, height) / REF_SIZE)
-        GLES30.glUniform1f(loc("uTime"), (System.nanoTime() - start) / 1e9f)
-        values.forEach { (t, v) -> GLES30.glUniform1f(loc("u" + t.name), v) }
-        attr("aPos", quad); attr("aTex", uv)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        pipeline?.render(texId, true, texMatrix, width, height, layers, target = 0)
     }
 
-    fun release() { if (::surfaceTexture.isInitialized) surfaceTexture.release() }
-
-    private fun loc(n: String) = GLES30.glGetUniformLocation(program, n)
-    private fun attr(n: String, b: java.nio.FloatBuffer) {
-        val l = GLES30.glGetAttribLocation(program, n)
-        GLES30.glEnableVertexAttribArray(l)
-        GLES30.glVertexAttribPointer(l, 2, GLES30.GL_FLOAT, false, 0, b)
-    }
+    fun release() { pipeline?.release(); if (::surfaceTexture.isInitialized) surfaceTexture.release() }
 
     companion object {
         const val REF_SIZE = 1600f

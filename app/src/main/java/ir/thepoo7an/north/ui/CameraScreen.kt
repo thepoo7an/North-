@@ -43,7 +43,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.layers, renderer) { renderer?.values = state.layers.resolve() }
+    LaunchedEffect(state.layers, renderer) { renderer?.layers = state.layers }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).padding(top = 48.dp)) {
@@ -70,7 +70,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                 .clip(CircleShape).background(if (busy) Color.Gray else Color.White).clickable(enabled = !busy) {
                     busy = true
                     scope.launch {
-                        val msg = runCatching { PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers.resolve()) }
+                        val msg = runCatching { PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers) }
                             .fold({ "Saved to Pictures/North" }, { "Capture failed: ${it.message}" })
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         busy = false
@@ -89,7 +89,7 @@ internal fun ColumnScope.LayerEditor(vm: CameraViewModel, state: CameraUiState) 
                 Text(l.type.label, color = Color.White, modifier = Modifier.width(84.dp))
                 Slider(value = l.amount, onValueChange = { vm.setAmount(i, it) },
                     valueRange = l.type.min..l.type.max, modifier = Modifier.weight(1f))
-                IconButton(onClick = { vm.move(i, true) }) { Icon(Icons.Default.KeyboardArrowUp, null, tint = Color.White) }
+                IconButton(onClick = { vm.move(i, true) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, null, tint = Color.White) }
                 IconButton(onClick = { vm.removeLayer(i) }) { Icon(Icons.Default.Close, null, tint = Color.White) }
             }
         }

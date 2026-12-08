@@ -9,5 +9,5 @@ A film-inspired camera and photo editor for Android. Kotlin, Jetpack Compose, Ca
 - [x] Processed full-resolution capture (offscreen GL render of ImageCapture output, camera EXIF kept, saved to Pictures/North)
 - [x] Edit gallery photos with the same pipeline (photo picker, live preview, full-res export)
 - [ ] 3D LUT (.cube) color presets, custom user presets
-- [ ] Multi-pass pipeline so layer order affects the result
+- [x] Multi-pass pipeline so layer order affects the result (one pass per layer, ping-pong FBOs)
 - [ ] Phase 2: 4:3 video with Media3 Transformer

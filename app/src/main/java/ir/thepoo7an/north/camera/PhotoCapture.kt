@@ -13,7 +13,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.core.content.ContextCompat
 import androidx.exifinterface.media.ExifInterface
-import ir.thepoo7an.north.effects.EffectType
+import ir.thepoo7an.north.effects.EffectLayer
 import ir.thepoo7an.north.gl.PhotoProcessor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -33,13 +33,13 @@ object PhotoCapture {
         ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF,
     )
 
-    suspend fun takeAndSave(context: Context, capture: ImageCapture, values: Map<EffectType, Float>): Uri {
+    suspend fun takeAndSave(context: Context, capture: ImageCapture, layers: List<EffectLayer>): Uri {
         val jpeg = grab(context, capture)
         return withContext(Dispatchers.Default) {
             val srcExif = ExifInterface(ByteArrayInputStream(jpeg))
             val decoded = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
             val upright = rotate(decoded, srcExif.rotationDegrees)
-            val processed = PhotoProcessor.process(upright, values)
+            val processed = PhotoProcessor.process(upright, layers)
             upright.recycle()
             withContext(Dispatchers.IO) { save(context, processed, srcExif) }.also { processed.recycle() }
         }

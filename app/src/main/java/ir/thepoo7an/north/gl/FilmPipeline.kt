@@ -1,0 +1,90 @@
+package ir.thepoo7an.north.gl
+
+import android.opengl.GLES11Ext
+import android.opengl.GLES30
+import android.opengl.Matrix
+import ir.thepoo7an.north.effects.EffectLayer
+import ir.thepoo7an.north.effects.EffectType
+
+/**
+ * Multi-pass renderer: every enabled layer is its own pass, ping-ponging between two
+ * offscreen textures, so the order of layers changes the result (grain before or after
+ * fade, halation before or after contrast...). Must be created and used on one GL thread.
+ */
+class FilmPipeline {
+    private val programOes = FilmRenderer.link(FilmShader.VERTEX, FilmShader.fragment(external = true))
+    private val program2d = FilmRenderer.link(FilmShader.VERTEX, FilmShader.fragment(external = false))
+    private val identity = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    private val quad = FilmRenderer.floatBuf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
+    private val uv = FilmRenderer.floatBuf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
+    private val start = System.nanoTime()
+
+    private val tex = IntArray(2)
+    private val fbo = IntArray(2)
+    private var w = 0; private var h = 0
+
+    /**
+     * Draws [input] through [layers] into [target] (0 = the current window surface).
+     * [external] = [input] is a camera OES texture sampled with [texMatrix].
+     */
+    fun render(input: Int, external: Boolean, texMatrix: FloatArray, width: Int, height: Int,
+               layers: List<EffectLayer>, target: Int) {
+        ensureTargets(width, height)
+        val passes = layers.filter { it.enabled }.ifEmpty { listOf(null) }
+        passes.forEachIndexed { i, layer ->
+            val first = i == 0
+            val last = i == passes.lastIndex
+            val src = if (first) input else tex[(i - 1) % 2]
+            val dst = if (last) target else fbo[i % 2]
+            val program = if (first && external) programOes else program2d
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, dst)
+            GLES30.glViewport(0, 0, width, height)
+            GLES30.glUseProgram(program)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(if (first && external) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES30.GL_TEXTURE_2D, src)
+            fun loc(n: String) = GLES30.glGetUniformLocation(program, n)
+            GLES30.glUniform1i(loc("uTex"), 0)
+            GLES30.glUniformMatrix4fv(loc("uTexMatrix"), 1, false, if (first) texMatrix else identity, 0)
+            GLES30.glUniform2f(loc("uTexel"), 1f / width, 1f / height)
+            GLES30.glUniform1f(loc("uScale"), maxOf(width, height) / FilmRenderer.REF_SIZE)
+            GLES30.glUniform1f(loc("uTime"), ((System.nanoTime() - start) / 1e9f) + i * 0.37f)
+            EffectType.entries.forEach { t ->
+                val v = if (layer?.type == t) layer.amount.coerceIn(t.min, t.max) else t.neutral
+                GLES30.glUniform1f(loc("u" + t.name), v)
+            }
+            attr(program, "aPos", quad); attr(program, "aTex", uv)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+    }
+
+    fun release() {
+        if (w != 0) { GLES30.glDeleteFramebuffers(2, fbo, 0); GLES30.glDeleteTextures(2, tex, 0) }
+        GLES30.glDeleteProgram(programOes); GLES30.glDeleteProgram(program2d)
+        w = 0; h = 0
+    }
+
+    private fun ensureTargets(width: Int, height: Int) {
+        if (width == w && height == h) return
+        if (w != 0) { GLES30.glDeleteFramebuffers(2, fbo, 0); GLES30.glDeleteTextures(2, tex, 0) }
+        GLES30.glGenTextures(2, tex, 0); GLES30.glGenFramebuffers(2, fbo, 0)
+        for (i in 0..1) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[i])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, width, height, 0,
+                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[i])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tex[i], 0)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        w = width; h = height
+    }
+
+    private fun attr(program: Int, n: String, b: java.nio.FloatBuffer) {
+        val l = GLES30.glGetAttribLocation(program, n)
+        GLES30.glEnableVertexAttribArray(l)
+        GLES30.glVertexAttribPointer(l, 2, GLES30.GL_FLOAT, false, 0, b)
+    }
+}

@@ -25,7 +25,6 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.thepoo7an.north.camera.PhotoCapture
-import ir.thepoo7an.north.effects.resolve
 import ir.thepoo7an.north.gl.PhotoProcessor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -51,7 +50,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
     LaunchedEffect(source, state.layers) {
         val src = source ?: return@LaunchedEffect
         delay(40)
-        shown = withContext(Dispatchers.Default) { PhotoProcessor.process(src, state.layers.resolve()) }
+        shown = withContext(Dispatchers.Default) { PhotoProcessor.process(src, state.layers) }
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
@@ -65,7 +64,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
                         withContext(Dispatchers.Default) {
                             val full = load(context, uri, Int.MAX_VALUE)
                             val exif = context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
-                            val out = PhotoProcessor.process(full, state.layers.resolve())
+                            val out = PhotoProcessor.process(full, state.layers)
                             full.recycle()
                             withContext(Dispatchers.IO) { PhotoCapture.save(context, out, exif) }.also { out.recycle() }
                         }
