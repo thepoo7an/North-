@@ -13,6 +13,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.core.content.ContextCompat
 import ir.thepoo7an.north.ui.CameraScreen
+import ir.thepoo7an.north.ui.EditorScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,7 +31,15 @@ class MainActivity : ComponentActivity() {
                     granted = it[Manifest.permission.CAMERA] == true
                 }
                 LaunchedEffect(Unit) { launcher.launch(perms) }
-                if (granted) CameraScreen()
+                var editing by remember { mutableStateOf<android.net.Uri?>(null) }
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { editing = it }
+                val open = editing
+                when {
+                    open != null -> EditorScreen(open, onClose = { editing = null })
+                    granted -> CameraScreen(onOpenGallery = {
+                        picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    })
+                }
             }
         }
     }

@@ -7,7 +7,7 @@ A film-inspired camera and photo editor for Android. Kotlin, Jetpack Compose, Ca
 - [x] Effects: exposure, contrast, saturation, warmth, tint, fade, halation, vignette, luminance-weighted grain
 - [x] Effect layer stack (add, remove, reorder, strength) and built-in presets
 - [x] Processed full-resolution capture (offscreen GL render of ImageCapture output, camera EXIF kept, saved to Pictures/North)
-- [ ] Edit gallery photos with the same pipeline
+- [x] Edit gallery photos with the same pipeline (photo picker, live preview, full-res export)
 - [ ] 3D LUT (.cube) color presets, custom user presets
 - [ ] Multi-pass pipeline so layer order affects the result
 - [ ] Phase 2: 4:3 video with Media3 Transformer

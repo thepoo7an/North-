@@ -34,7 +34,7 @@ import ir.thepoo7an.north.effects.resolve
 import ir.thepoo7an.north.gl.FilmRenderer
 
 @Composable
-fun CameraScreen(vm: CameraViewModel = viewModel()) {
+fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key = "camera")) {
     val state by vm.state.collectAsStateWithLifecycle()
     val owner = LocalLifecycleOwner.current
     var renderer by remember { mutableStateOf<FilmRenderer?>(null) }
@@ -59,15 +59,7 @@ fun CameraScreen(vm: CameraViewModel = viewModel()) {
         }
 
         Spacer(Modifier.height(12.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(Presets.all) { p ->
-                val sel = p == state.preset
-                Text(p.name, color = if (sel) Color.Black else Color.White,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (sel) Color.White else Color(0x22FFFFFF))
-                        .clickable { vm.selectPreset(p) }.padding(horizontal = 14.dp, vertical = 8.dp))
-            }
-        }
+        PresetRow(state.preset) { vm.selectPreset(it) }
 
         if (state.editing) LayerEditor(vm, state) else Spacer(Modifier.weight(1f))
 
@@ -84,13 +76,13 @@ fun CameraScreen(vm: CameraViewModel = viewModel()) {
                         busy = false
                     }
                 })
-            Spacer(Modifier.size(48.dp))
+            IconButton(onClick = onOpenGallery) { Icon(Icons.Default.PhotoLibrary, null, tint = Color.White) }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.LayerEditor(vm: CameraViewModel, state: CameraUiState) {
+internal fun ColumnScope.LayerEditor(vm: CameraViewModel, state: CameraUiState) {
     Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
         state.layers.forEachIndexed { i, l ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -105,6 +97,19 @@ private fun ColumnScope.LayerEditor(vm: CameraViewModel, state: CameraUiState) {
             items(EffectType.entries) { t ->
                 AssistChip(onClick = { vm.addLayer(t) }, label = { Text("+ ${t.label}") })
             }
+        }
+    }
+}
+
+@Composable
+internal fun PresetRow(selected: ir.thepoo7an.north.effects.Preset, onSelect: (ir.thepoo7an.north.effects.Preset) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(Presets.all) { p ->
+            val sel = p == selected
+            Text(p.name, color = if (sel) Color.Black else Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(50))
+                    .background(if (sel) Color.White else Color(0x22FFFFFF))
+                    .clickable { onSelect(p) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
     }
 }

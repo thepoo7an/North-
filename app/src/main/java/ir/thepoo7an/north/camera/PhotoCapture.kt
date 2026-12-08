@@ -58,13 +58,13 @@ object PhotoCapture {
             })
         }
 
-    private fun rotate(b: Bitmap, degrees: Int): Bitmap {
+    internal fun rotate(b: Bitmap, degrees: Int): Bitmap {
         if (degrees == 0) return b
         val m = Matrix().apply { postRotate(degrees.toFloat()) }
         return Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true).also { if (it !== b) b.recycle() }
     }
 
-    private fun save(context: Context, bmp: Bitmap, srcExif: ExifInterface): Uri {
+    internal fun save(context: Context, bmp: Bitmap, srcExif: ExifInterface?): Uri {
         val resolver = context.contentResolver
         val name = "North_${System.currentTimeMillis()}.jpg"
         val cv = ContentValues().apply {
@@ -80,7 +80,7 @@ object PhotoCapture {
         resolver.openOutputStream(uri)!!.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         resolver.openFileDescriptor(uri, "rw")?.use { fd ->
             val out = ExifInterface(fd.fileDescriptor)
-            EXIF_TAGS.forEach { tag -> srcExif.getAttribute(tag)?.let { out.setAttribute(tag, it) } }
+            EXIF_TAGS.forEach { tag -> srcExif?.getAttribute(tag)?.let { out.setAttribute(tag, it) } }
             out.setAttribute(ExifInterface.TAG_SOFTWARE, "North")
             out.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
             out.saveAttributes()
