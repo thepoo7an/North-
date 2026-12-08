@@ -6,14 +6,15 @@ plugins {
 
 android {
     namespace = "ir.thepoo7an.north"
-    compileSdk = 35
+    // Compiled and targeted at Android 17; still installable back to Android 10 (API 29).
+    compileSdk = 37
     defaultConfig {
         applicationId = "ir.thepoo7an.north"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 37
         // Release builds pass these from the tag (see .github/workflows/release.yml).
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0-dev"
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
     }
     signingConfigs {
         // Shared debug key so test builds from CI install over each other (not for release).
@@ -43,7 +44,6 @@ android {
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
 }
 
@@ -66,4 +66,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+}
+
+// AGP 9 removed the `kotlinOptions` block; the Kotlin extension is the supported form.
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
