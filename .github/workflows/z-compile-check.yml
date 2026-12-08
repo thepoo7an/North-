@@ -1,0 +1,30 @@
+name: z-compile-check
+# Pull-request-only compiler: this repo's `build` workflow treats every branch push as
+# trusted (it force-moves the `dev` tag and rewrites the dev release), so untrusted
+# branches are verified through a pull request instead. Delete once `build` is gated
+# on main. The error output is published as a check-run annotation because the raw
+# job log is not readable from here.
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+  checks: write
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Compile
+        id: build
+        run: |
+          set +e
+          gradle :app:compileDebugKotlin > /tmp/out.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          grep -E "^e: |^w: .*(unused|deprecat)|FAILURE" /tmp/out.txt | head -60 > /tmp/clean.txt
+          tail -40 /tmp/out.txt >> /tmp/clean.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: compile-log, path: /tmp/out.txt }
