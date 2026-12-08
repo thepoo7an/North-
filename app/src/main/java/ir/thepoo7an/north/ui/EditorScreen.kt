@@ -1,7 +1,6 @@
 package ir.thepoo7an.north.ui
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -21,7 +20,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.thepoo7an.north.camera.PhotoCapture
@@ -45,12 +43,25 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
 
     BackHandler(onBack = onClose)
 
-    LaunchedEffect(uri) { source = withContext(Dispatchers.IO) { load(context, uri, PREVIEW_MAX) } }
-    // Re-render the preview when the stack changes; short debounce keeps slider drags smooth.
+    LaunchedEffect(uri) {
+        source = runCatching { withContext(Dispatchers.IO) { PhotoCapture.loadUpright(context, uri, PREVIEW_MAX) } }
+            .getOrElse { e ->
+                Toast.makeText(context, "Can't open photo: ${e.message}", Toast.LENGTH_SHORT).show()
+                onClose()
+                null
+            }
+    }
+    // Render on the shared GL thread (the same one the camera uses) whenever the stack
+    // changes; two renders in flight used to race each other's EGL context.
     LaunchedEffect(source, state.layers) {
         val src = source ?: return@LaunchedEffect
         delay(40)
-        shown = withContext(Dispatchers.Default) { PhotoProcessor.process(src, state.layers) }
+        shown = runCatching {
+            withContext(PhotoProcessor.dispatcher) { PhotoProcessor.process(src, state.layers).bitmap }
+        }.getOrElse { e ->
+            Toast.makeText(context, "Preview failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            null
+        }
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
@@ -60,15 +71,11 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
             IconButton(enabled = !exporting && source != null, onClick = {
                 exporting = true
                 scope.launch {
-                    val msg = runCatching {
-                        withContext(Dispatchers.Default) {
-                            val full = load(context, uri, Int.MAX_VALUE)
-                            val exif = context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
-                            val out = PhotoProcessor.process(full, state.layers)
-                            full.recycle()
-                            withContext(Dispatchers.IO) { PhotoCapture.save(context, out, exif) }.also { out.recycle() }
-                        }
-                    }.fold({ "Saved to Pictures/North" }, { "Export failed: ${it.message}" })
+                    val msg = runCatching { PhotoCapture.exportEdited(context, uri, state.layers) }
+                        .fold({ photo ->
+                            if (photo.downscaled) "Saved ${photo.width}\u00d7${photo.height} to Pictures/North"
+                            else "Saved to Pictures/North"
+                        }, { "Export failed: ${it.message}" })
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     exporting = false
                 }
@@ -88,18 +95,4 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
             IconButton(onClick = vm::toggleEditor) { Icon(Icons.Default.Tune, null, tint = Color.White) }
         }
     }
-}
-
-/** Decodes [uri] upright, downsampled so the long edge is at most [maxSize] (powers of two). */
-private fun load(context: android.content.Context, uri: Uri, maxSize: Int): Bitmap {
-    val cr = context.contentResolver
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    cr.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSize) sample *= 2
-    val bmp = cr.openInputStream(uri)!!.use {
-        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-    } ?: error("Can't decode image")
-    val rotation = cr.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0
-    return PhotoCapture.rotate(bmp, rotation)
 }

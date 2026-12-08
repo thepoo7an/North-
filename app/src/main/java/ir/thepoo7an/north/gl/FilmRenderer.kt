@@ -21,6 +21,9 @@ class FilmRenderer(
 ) : GLSurfaceView.Renderer {
 
     @Volatile var layers: List<EffectLayer> = emptyList()
+
+    /** Mirrors horizontally for the selfie preview. Set on the GL thread via [setMirror]. */
+    @Volatile private var mirror = false
     private var pipeline: FilmPipeline? = null
 
     private var texId = 0
@@ -28,6 +31,10 @@ class FilmRenderer(
     private val texMatrix = FloatArray(16)
     private var width = 1; private var height = 1
 
+    fun setMirror(value: Boolean) {
+        mirror = value
+        view.requestRender()
+    }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         pipeline = FilmPipeline()
@@ -48,7 +55,7 @@ class FilmRenderer(
     override fun onDrawFrame(gl: GL10?) {
         surfaceTexture.updateTexImage()
         surfaceTexture.getTransformMatrix(texMatrix)
-        pipeline?.render(texId, true, texMatrix, width, height, layers, target = 0)
+        pipeline?.render(texId, true, texMatrix, width, height, layers, target = 0, mirror = mirror)
     }
 
     fun release() { pipeline?.release(); if (::surfaceTexture.isInitialized) surfaceTexture.release() }

@@ -31,6 +31,7 @@ uniform vec2 uTexel;
 uniform float uTime;
 uniform int uKind;
 uniform float uP[6];
+uniform float uMirror; // 1 = flip horizontally (selfie preview)
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -54,6 +55,7 @@ vec3 brightBlur(vec2 uv, float r, float th) {
 
 void main() {
     vec2 uv = vTex;
+    if (uMirror > 0.5) uv.x = 1.0 - uv.x;
     vec3 c = S(uv);
     float a = uP[0];
 

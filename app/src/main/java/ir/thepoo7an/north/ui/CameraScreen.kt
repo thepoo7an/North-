@@ -66,6 +66,8 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     }
 
     LaunchedEffect(state.layers, renderer) { renderer?.layers = state.layers }
+    // Selfie preview is mirrored like every camera app; the capture mirrors to match.
+    LaunchedEffect(back, renderer) { renderer?.setMirror(!back) }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).padding(top = 48.dp)) {
@@ -121,9 +123,15 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                             if (file == null) { Toast.makeText(context, "Recording failed", Toast.LENGTH_SHORT).show(); return@startRecording }
                             busy = true
                             scope.launch {
-                                val msg = runCatching { ir.thepoo7an.north.video.VideoFilm.exportToGallery(context, android.net.Uri.fromFile(file), layers) }
-                                    .fold({ "Saved to Movies/North" }, { "Export failed: ${it.message}" })
-                                file.delete()
+                                // The raw recording is a cache file: drop it whether the export
+                                // worked, failed or was cancelled (it used to leak in both of the
+                                // latter two cases).
+                                val msg = try {
+                                    runCatching { ir.thepoo7an.north.video.VideoFilm.exportToGallery(context, android.net.Uri.fromFile(file), layers) }
+                                        .fold({ "Saved to Movies/North" }, { "Export failed: ${it.message}" })
+                                } finally {
+                                    file.delete()
+                                }
                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 busy = false
                             }
@@ -132,8 +140,11 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                     }
                     busy = true
                     scope.launch {
-                        val msg = runCatching { PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers) }
-                            .fold({ "Saved to Pictures/North" }, { "Capture failed: ${it.message}" })
+                        val msg = runCatching { PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers, front = !back) }
+                            .fold({ photo ->
+                                if (photo.downscaled) "Saved ${photo.width}\u00d7${photo.height} to Pictures/North"
+                                else "Saved to Pictures/North"
+                            }, { "Capture failed: ${it.message}" })
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         busy = false
                     }
