@@ -30,7 +30,10 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$((ma * 10000 + mi * 100 + pa))" >> "$GITHUB_OUTPUT"
       - name: Store artwork
-        run: bash tools/make-release-art.sh
+        continue-on-error: true
+        run: |
+          command -v magick || command -v convert || echo "::warning::ImageMagick not available; skipping store artwork"
+          bash tools/make-release-art.sh
       - name: Build signed APK (or unsigned fallback)
         id: build
         env:
@@ -57,7 +60,7 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
-          cp release-art/*.png dist/
+          cp release-art/*.png dist/ 2>/dev/null || true
           ls -l dist
       - uses: softprops/action-gh-release@v2
         with:
