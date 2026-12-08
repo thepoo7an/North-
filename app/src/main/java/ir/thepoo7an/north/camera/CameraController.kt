@@ -110,8 +110,9 @@ class CameraController(private val context: Context) {
     private fun readCaps(cam: Camera): CameraCaps {
         val info = Camera2CameraInfo.from(cam.cameraInfo)
         val map = info.getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        val all = (map?.getOutputSizes(ImageFormat.JPEG).orEmpty() + map?.getHighResolutionOutputSizes(ImageFormat.JPEG).orEmpty())
-            .filter { abs(maxOf(it.width, it.height).toFloat() / minOf(it.width, it.height) - 4f / 3f) < 0.02f }
+        val all: List<Size> = (map?.getOutputSizes(ImageFormat.JPEG)?.toList().orEmpty() +
+                map?.getHighResolutionOutputSizes(ImageFormat.JPEG)?.toList().orEmpty())
+            .filter { it: Size -> abs(maxOf(it.width, it.height).toFloat() / minOf(it.width, it.height) - 4f / 3f) < 0.02f }
         val sizes = listOf(12, 24, 48).mapNotNull { mp ->
             all.filter { abs(it.width.toLong() * it.height / 1e6f - mp) <= mp * 0.2f }
                 .maxByOrNull { it.width.toLong() * it.height }?.let { PhotoSize("${mp}MP", it) }
