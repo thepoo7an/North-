@@ -126,13 +126,13 @@ class CameraController(private val context: Context) {
             val p = Preview.Builder().build()
             p.setSurfaceProvider(ContextCompat.getMainExecutor(context)) { request ->
                 val size = request.resolution
-                // The buffer is landscape (w x h); the display turn comes from CameraX.
-                val info = request.transformationInfo
-                onTransform(
-                    info?.rotationDegrees ?: 0,
-                    info?.isMirroring ?: false,
-                    size.width.toFloat() / size.height.toFloat(),
-                )
+                // The buffer is landscape (w x h); the display turn comes from CameraX, which
+                // reports it through the public listener (the getter itself is @RestrictTo).
+                val aspect = size.width.toFloat() / size.height.toFloat()
+                onTransform(0, false, aspect)
+                request.setTransformationInfoListener(ContextCompat.getMainExecutor(context)) { info ->
+                    onTransform(info.rotationDegrees, info.isMirroring, aspect)
+                }
                 val surface = texture.asSurface(size.width, size.height)
                 request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
             }
