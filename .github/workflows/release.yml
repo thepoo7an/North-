@@ -37,16 +37,20 @@ jobs:
       - name: Build signed APK (or unsigned fallback)
         id: build
         env:
-          KS_B64: ${{ secrets.NORTH_KEYSTORE_BASE64 }}
-          NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD }}
-          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS }}
-          NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD }}
+          # Accept both the original names and the shorter ones, so either convention works.
+          NORTH_KEYSTORE_BASE64: ${{ secrets.NORTH_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
+          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS || secrets.KEY_ALIAS || 'north' }}
+          NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         run: |
           set -e
           mkdir -p dist
           args="-PversionName=${{ steps.v.outputs.name }} -PversionCode=${{ steps.v.outputs.code }}"
-          if [ -n "${KS_B64:-}" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/north.jks"
+          if [ -n "${NORTH_KEYSTORE_BASE64:-}" ]; then
+            # Tolerate a pasted "data:...;base64," prefix and stray newlines.
+            blob="${NORTH_KEYSTORE_BASE64#*base64,}"
+            printf '%s' "$blob" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/north.jks"
+            echo "keystore: $(wc -c < "$RUNNER_TEMP/north.jks") bytes"
             export NORTH_KEYSTORE_PATH="$RUNNER_TEMP/north.jks"
             gradle :app:assembleRelease $args
             apk=app/build/outputs/apk/release/app-release.apk
