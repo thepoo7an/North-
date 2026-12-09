@@ -6,3 +6,6 @@ local.properties
 .DS_Store
 captures/
 *.keystore
+
+# Generated release artwork (regenerate from art/north, not shipped)
+release-art/

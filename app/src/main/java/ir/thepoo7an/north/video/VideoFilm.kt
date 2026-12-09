@@ -1,4 +1,4 @@
-@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 
 package ir.thepoo7an.north.video
 
@@ -29,6 +29,7 @@ import androidx.media3.transformer.Transformer
 import ir.thepoo7an.north.effects.EffectLayer
 import ir.thepoo7an.north.gl.FilmPipeline
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,8 +77,12 @@ object VideoFilm {
     suspend fun exportToGallery(context: Context, input: Uri, layers: List<EffectLayer>): Uri {
         val out = File(context.cacheDir, "north_export_${System.currentTimeMillis()}.mp4")
         try {
-            transform(context, input, layers, out)
-            return withContext(Dispatchers.IO) { save(context, out) }
+            // A video export takes seconds; if it dies with the caller's scope (a back press
+            // or a trip to the gallery) the recording is lost, so it finishes on its own.
+            return withContext(NonCancellable) {
+                transform(context, input, layers, out)
+                withContext(Dispatchers.IO) { save(context, out) }
+            }
         } finally { out.delete() }
     }
 
@@ -113,7 +118,7 @@ object VideoFilm {
         }
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv)!!
         resolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
-        cv.clear(); cv.put(MediaStore.Video.Media.IS_PENDING, 0); resolver.update(uri, cv, null, null)
+        ir.thepoo7an.north.camera.PhotoCapture.publish(resolver, uri)
         return uri
     }
 }

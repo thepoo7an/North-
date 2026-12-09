@@ -1,31 +1,36 @@
 package ir.thepoo7an.north.ui
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.exifinterface.media.ExifInterface
+import ir.thepoo7an.north.R
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.thepoo7an.north.camera.PhotoCapture
 import ir.thepoo7an.north.gl.PhotoProcessor
+import ir.thepoo7an.north.ui.theme.NorthColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -33,7 +38,11 @@ import kotlinx.coroutines.withContext
 
 private const val PREVIEW_MAX = 1600
 
-/** Edit a photo from the gallery with the same presets + layer stack, then export at full resolution. */
+/**
+ * Edit a gallery photo with the same presets and layer stack as the camera, then export at
+ * the best resolution this device's GPU pipeline can handle. Chrome matches the camera so
+ * moving between the two screens feels like one app.
+ */
 @Composable
 fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(key = "editor")) {
     val context = LocalContext.current
@@ -45,61 +54,108 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
 
     BackHandler(onBack = onClose)
 
-    LaunchedEffect(uri) { source = withContext(Dispatchers.IO) { load(context, uri, PREVIEW_MAX) } }
-    // Re-render the preview when the stack changes; short debounce keeps slider drags smooth.
+    LaunchedEffect(uri) {
+        source = runCatching { withContext(Dispatchers.IO) { PhotoCapture.loadUpright(context, uri, PREVIEW_MAX) } }
+            .getOrElse { e ->
+                Toast.makeText(context, context.getString(R.string.cant_open_photo, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                onClose()
+                null
+            }
+    }
+    // Render on the shared GL thread; two renders in flight used to race the EGL context.
     LaunchedEffect(source, state.layers) {
         val src = source ?: return@LaunchedEffect
         delay(40)
-        shown = withContext(Dispatchers.Default) { PhotoProcessor.process(src, state.layers) }
+        shown = runCatching {
+            withContext(PhotoProcessor.dispatcher) { PhotoProcessor.process(src, state.layers).bitmap }
+        }.getOrElse { e ->
+            Toast.makeText(context, context.getString(R.string.preview_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
+            null
+        }
     }
 
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().padding(top = 32.dp, start = 8.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Default.ArrowBack, null, tint = Color.White) }
-            IconButton(enabled = !exporting && source != null, onClick = {
+    Column(Modifier.fillMaxSize().background(NorthColors.Black)) {
+        // ── top bar ─────────────────────────────────────────────────────────────────
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassIcon(NorthIcons.Back, "Back", onClick = onClose, size = 38.dp)
+            Text(stringResource(R.string.edit), color = NorthColors.Cream, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            ExportButton(exporting = exporting, enabled = source != null) {
                 exporting = true
                 scope.launch {
-                    val msg = runCatching {
-                        withContext(Dispatchers.Default) {
-                            val full = load(context, uri, Int.MAX_VALUE)
-                            val exif = context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) }
-                            val out = PhotoProcessor.process(full, state.layers)
-                            full.recycle()
-                            withContext(Dispatchers.IO) { PhotoCapture.save(context, out, exif) }.also { out.recycle() }
-                        }
-                    }.fold({ "Saved to Pictures/North" }, { "Export failed: ${it.message}" })
+                    val msg = runCatching { PhotoCapture.exportEdited(context, uri, state.layers) }
+                        .fold({ photo ->
+                            if (photo.downscaled) context.getString(R.string.saved_size, photo.width, photo.height)
+                            else context.getString(R.string.saved_to)
+                        }, { context.getString(R.string.export_failed, it.message ?: "") })
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     exporting = false
                 }
-            }) {
-                if (exporting) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                else Icon(Icons.Default.Check, null, tint = Color.White)
             }
         }
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            shown?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-                ?: CircularProgressIndicator(color = Color.White)
+
+        // ── photo on a "print" ──────────────────────────────────────────────────────
+        Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val bmp = shown
+                val ratio = if (bmp != null && bmp.height > 0) bmp.width.toFloat() / bmp.height else 4f / 3f
+                val w = minOf(maxWidth, maxHeight * ratio)
+                Box(
+                    Modifier.size(width = w, height = w / ratio)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(NorthColors.Chrome),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (bmp != null) {
+                        Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        CircularProgressIndicator(color = NorthColors.Cream, strokeWidth = 2.dp)
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        PresetRow(vm, state)
-        if (state.editing) Column(Modifier.heightIn(max = 280.dp)) { LayerEditor(vm, state) }
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.Center) {
-            IconButton(onClick = vm::toggleEditor) { Icon(Icons.Default.Tune, null, tint = Color.White) }
+
+        PresetStrip(state = state, onSelect = { vm.selectPreset(it) })
+
+        run {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .background(NorthColors.Surface)
+                    .padding(horizontal = 14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.layers), color = NorthColors.Cream, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+                LayerEditor(vm, state)
+                Spacer(Modifier.height(10.dp))
+            }
         }
     }
 }
 
-/** Decodes [uri] upright, downsampled so the long edge is at most [maxSize] (powers of two). */
-private fun load(context: android.content.Context, uri: Uri, maxSize: Int): Bitmap {
-    val cr = context.contentResolver
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    cr.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSize) sample *= 2
-    val bmp = cr.openInputStream(uri)!!.use {
-        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-    } ?: error("Can't decode image")
-    val rotation = cr.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0
-    return PhotoCapture.rotate(bmp, rotation)
+/** Cream pill for the one committing action on the screen. */
+@Composable
+private fun ExportButton(exporting: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (enabled) NorthColors.Cream else NorthColors.SurfaceHigh)
+            .clickable(enabled = enabled && !exporting, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (exporting) {
+            CircularProgressIndicator(Modifier.size(14.dp), color = NorthColors.Black, strokeWidth = 2.dp)
+        } else {
+            Icon(NorthIcons.Check, null, tint = NorthColors.Black, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.save), color = NorthColors.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
 }

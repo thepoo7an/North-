@@ -44,14 +44,21 @@ data class PhotoSize(val label: String, val size: Size)
 data class CameraCaps(
     val sizes: List<PhotoSize> = emptyList(),
     val sensorRotation: Int = 90,
+    val hasFlash: Boolean = false,
+    /** Zoom range, starting at 1x. [maxZoom] is 1 on lenses without optical/digital zoom. */
+    val maxZoom: Float = 1f,
+    val evRange: ClosedFloatingPointRange<Float> = -2f..2f,
 )
+
+/** Flash mode for the *still* capture; the torch is a separate, independent light. */
+enum class FlashMode { Auto, On, Off }
 
 /**
  * Binds CameraX Preview into the GL renderer's SurfaceTexture plus a full-res ImageCapture,
  * and exposes photo size (12/24/48 MP), Natural capture and tap-to-focus.
  */
 @SuppressLint("UnsafeOptInUsageError")
-@OptIn(ExperimentalCamera2Interop::class)
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
 class CameraController(private val context: Context) {
     var imageCapture: ImageCapture = buildCapture(null, false); private set
     private var camera: Camera? = null
@@ -76,13 +83,56 @@ class CameraController(private val context: Context) {
     fun stopRecording() { recording?.stop() }
     private var preview: Preview? = null
 
-    fun bind(owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?, natural: Boolean, video: Boolean, onCaps: (CameraCaps) -> Unit) {
+    fun setFlash(mode: FlashMode) {
+        imageCapture.flashMode = when (mode) {
+            FlashMode.Auto -> ImageCapture.FLASH_MODE_AUTO
+            FlashMode.On -> ImageCapture.FLASH_MODE_ON
+            FlashMode.Off -> ImageCapture.FLASH_MODE_OFF
+        }
+    }
+
+    /** Torch is a preview-camera property, so it has to be re-applied after every rebind. */
+    fun setTorch(on: Boolean) {
+        camera?.cameraControl?.enableTorch(on)
+    }
+
+    /** Exposure compensation in EV, clamped to the device's own range by CameraX. */
+    fun setExposure(index: Int) {
+        camera?.cameraControl?.setExposureCompensationIndex(index)
+    }
+
+    /** Linear zoom, 1x .. [CameraCaps.maxZoom]. */
+    fun setZoom(ratio: Float) {
+        camera?.cameraControl?.setZoomRatio(ratio.coerceAtLeast(1f))
+    }
+
+    /**
+     * [onTransform] reports how the sensor buffer must be turned and mirrored to reach the
+     * screen. CameraX documents this on the SurfaceRequest itself (rotationDegrees is a
+     * clockwise turn, then isMirroring), and it changes with the lens, the display rotation
+     * and the device — so it is read per bind instead of being hard-coded.
+     */
+    fun bind(
+        owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?,
+        natural: Boolean, video: Boolean,
+        onCaps: (CameraCaps) -> Unit,
+        onTransform: (degrees: Int, mirror: Boolean, bufferAspect: Float) -> Unit,
+    ) {
+        // Rebinding replaces the camera object, so the torch state and zoom are re-applied by
+        // the caller after onCaps fires (see CameraScreen).
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             val provider = future.get()
             val p = Preview.Builder().build()
             p.setSurfaceProvider(ContextCompat.getMainExecutor(context)) { request ->
                 val size = request.resolution
+                // The buffer is landscape (w x h); the display turn comes from CameraX, which
+                // reports it through the public listener (the getter itself is @RestrictTo).
+                val aspect = size.width.toFloat() / size.height.toFloat()
+                onTransform(0, false, aspect)
+                request.setTransformationInfoListener(ContextCompat.getMainExecutor(context)) { info ->
+                    onTransform(info.rotationDegrees, info.isMirroring, aspect)
+                }
                 val surface = texture.asSurface(size.width, size.height)
                 request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
             }
@@ -137,9 +187,14 @@ class CameraController(private val context: Context) {
             all.filter { abs(it.width.toLong() * it.height / 1e6f - mp) <= mp * 0.2f }
                 .maxByOrNull { it.width.toLong() * it.height }?.let { PhotoSize("${mp}MP", it) }
         }
+        val zoomState = cam.cameraInfo.zoomState.value
         return CameraCaps(
             sizes = sizes,
             sensorRotation = cam.cameraInfo.getSensorRotationDegrees(Surface.ROTATION_0),
+            hasFlash = cam.cameraInfo.hasFlashUnit(),
+            maxZoom = zoomState?.maxZoomRatio ?: 1f,
+            evRange = cam.cameraInfo.exposureState.exposureCompensationRange
+                .let { it.lower.toFloat()..it.upper.toFloat() },
         )
     }
 }

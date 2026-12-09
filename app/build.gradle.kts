@@ -1,19 +1,20 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin support is built into AGP 9; only the Compose compiler plugin is applied.
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "ir.thepoo7an.north"
-    compileSdk = 35
+    // Compiled and targeted at Android 17; still installable back to Android 10 (API 29).
+    compileSdk = 37
     defaultConfig {
         applicationId = "ir.thepoo7an.north"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 37
         // Release builds pass these from the tag (see .github/workflows/release.yml).
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0-dev"
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
     }
     signingConfigs {
         // Shared debug key so test builds from CI install over each other (not for release).
@@ -38,12 +39,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (System.getenv("NORTH_KEYSTORE_PATH") != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
 }
 
@@ -60,7 +60,6 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")

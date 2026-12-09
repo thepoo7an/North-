@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the icon and the app's near-black UI. -->
+    <color name="ic_launcher_background">#0A0A0B</color>
+    <color name="north_black">#0A0A0B</color>
+    <color name="north_surface">#17171A</color>
+    <color name="north_selection">#E9E5DF</color>
+    <color name="north_amber">#E0A66B</color>
+    <color name="north_chrome">#120E0A</color>
+</resources>

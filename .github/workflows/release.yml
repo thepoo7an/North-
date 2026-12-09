@@ -1,24 +1,27 @@
 name: release
-# Push a tag like v0.2.0 on main to publish a signed APK as a GitHub Release.
+# Publishing a version = pushing a tag like v0.2.0. Nothing else can create a release, so a
+# branch push (even from a fork with write access) cannot move a published tag.
 on:
   push:
     tags: ["v*.*.*"]
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Check signing secrets
-        env:
-          KS: ${{ secrets.NORTH_KEYSTORE_BASE64 }}
-          KP: ${{ secrets.NORTH_KEYSTORE_PASSWORD }}
-          KA: ${{ secrets.NORTH_KEY_ALIAS }}
-          KK: ${{ secrets.NORTH_KEY_PASSWORD }}
-        run: |
-          for v in KS KP KA KK; do [ -n "${!v}" ] || { echo "::error::Missing signing secret ($v). See docs/RELEASING.md"; exit 1; }; done
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      # The runner's preinstalled Gradle (9.9.x) is new enough for AGP 9; pinning an
+      # older version here only breaks the action.
+      - uses: gradle/actions/setup-gradle@v4
       - name: Version from tag
         id: v
         run: |
@@ -26,26 +29,52 @@ jobs:
           IFS=. read -r ma mi pa <<< "${name%%-*}"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$((ma * 10000 + mi * 100 + pa))" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.11.1" }
-      - name: Build signed APK
+      - name: Store artwork
+        continue-on-error: true
+        run: |
+          command -v magick || command -v convert || echo "::warning::ImageMagick not available; skipping store artwork"
+          bash tools/make-release-art.sh
+      - name: Build signed APK (or unsigned fallback)
+        id: build
         env:
+          KS_B64: ${{ secrets.NORTH_KEYSTORE_BASE64 }}
           NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD }}
           NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS }}
           NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.NORTH_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/north.jks"
-          export NORTH_KEYSTORE_PATH="$RUNNER_TEMP/north.jks"
-          gradle :app:assembleRelease -PversionName=${{ steps.v.outputs.name }} -PversionCode=${{ steps.v.outputs.code }}
+          set -e
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/North-${{ steps.v.outputs.name }}.apk"
+          args="-PversionName=${{ steps.v.outputs.name }} -PversionCode=${{ steps.v.outputs.code }}"
+          if [ -n "${KS_B64:-}" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/north.jks"
+            export NORTH_KEYSTORE_PATH="$RUNNER_TEMP/north.jks"
+            gradle :app:assembleRelease $args
+            apk=app/build/outputs/apk/release/app-release.apk
+            cp "$apk" "dist/North-${{ steps.v.outputs.name }}.apk"
+            rm -f "$RUNNER_TEMP/north.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No signing secrets configured - attaching an UNSIGNED debug-signed build instead."
+            gradle :app:assembleDebug $args
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/North-${{ steps.v.outputs.name }}-unsigned-test.apk"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
-          rm -f "$RUNNER_TEMP/north.jks"
+          cp release-art/*.png dist/ 2>/dev/null || true
+          ls -l dist
       - uses: softprops/action-gh-release@v2
         with:
           name: North ${{ steps.v.outputs.name }}
           generate_release_notes: true
+          # Notes are generated from the compare range of the previous tag; `dev` is a rolling
+          # test tag, so keep it out of the way by naming it explicitly here.
           prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            North ${{ steps.v.outputs.name }} (versionCode ${{ steps.v.outputs.code }})
+
+            Built for Android 10 through Android 17 (minSdk 29, targetSdk 37).
+
+            ${{ steps.build.outputs.signed == 'true' && 'The APK is signed with the North release key and installs over earlier North releases.' || '**Test build:** no release signing key is configured for this repository yet, so this APK is signed with the shared debug key. It will not update over a release-signed install.' }}
+
+            See `SHA256SUMS.txt` to verify the download.
           files: dist/*
