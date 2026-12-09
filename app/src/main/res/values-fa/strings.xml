@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">نورث</string>
+
+    <string name="perm_title">به دوربین دسترسی لازم است</string>
+    <string name="perm_body">برای گرفتن عکس و فیلم با پریست‌های فیلم، به دوربین اجازه بده. برای ادیت هم می‌توانی عکس‌های گالری را باز کنی.</string>
+    <string name="perm_body_denied">دسترسی دوربین خاموش است. آن را در تنظیمات روشن کن و برگرد.</string>
+    <string name="perm_grant">اجازه دادن</string>
+    <string name="perm_settings">باز کردن تنظیمات</string>
+    <string name="perm_gallery">به‌جایش عکس ادیت کن</string>
+
+    <string name="shutter">دکمهٔ عکس</string>
+    <string name="flash">فلش</string>
+    <string name="torch">چراغ</string>
+    <string name="exposure">نوردهی</string>
+    <string name="zoom">زوم</string>
+    <string name="timer">تایمر</string>
+    <string name="timer_off">خاموش</string>
+    <string name="timer_3s">۳ ثانیه</string>
+    <string name="timer_10s">۱۰ ثانیه</string>
+    <string name="grid">خطوط راهنما</string>
+    <string name="natural">خام</string>
+    <string name="processed">پردازش‌شده</string>
+    <string name="photo_mode">عکس یا ویدیو</string>
+    <string name="switch_to_photo">رفتن به عکس</string>
+    <string name="switch_to_video">رفتن به ویدیو</string>
+    <string name="switch_camera">تعویض دوربین</string>
+    <string name="front_camera">سلفی</string>
+    <string name="back_camera">پشت</string>
+    <string name="ratio_4_3">۴:۳</string>
+    <string name="fps_24">۲۴ فریم</string>
+
+    <string name="preset">پریست</string>
+    <string name="presets">پریست‌ها</string>
+    <string name="layers">لایه‌ها</string>
+    <string name="adjust">تنظیم افکت‌ها</string>
+    <string name="add_layer">افزودن افکت</string>
+    <string name="close">بستن</string>
+    <string name="back">برگشت</string>
+    <string name="save_preset">ذخیرهٔ پریست</string>
+    <string name="preset_name">نام</string>
+    <string name="save">ذخیره</string>
+    <string name="cancel">لغو</string>
+    <string name="delete">حذف</string>
+    <string name="delete_preset">«%1$s» حذف شود؟</string>
+    <string name="clear_layers">پاک‌کردن لایه‌ها</string>
+    <string name="save_current_look">ذخیرهٔ ظاهر فعلی</string>
+    <string name="no_layers">لایه‌ای نیست. یک پریست انتخاب کن یا افکت اضافه کن.</string>
+    <string name="next_look">ظاهر بعدی</string>
+    <string name="hide">پنهان</string>
+    <string name="show">نمایش</string>
+    <string name="move_up">بالا</string>
+    <string name="remove">حذف</string>
+
+    <string name="import_lut">افزودن LUT (‎.cube‎)</string>
+    <string name="lut_imported">LUT اضافه شد</string>
+    <string name="lut_invalid">فایل LUT نامعتبر است</string>
+
+    <string name="edit">ویرایش</string>
+    <string name="gallery">باز کردن عکس</string>
+    <string name="exporting">در حال خروجی…</string>
+
+    <string name="saved_to">در Pictures/North ذخیره شد</string>
+    <string name="saved_to_movies">در Movies/North ذخیره شد</string>
+    <string name="saved_size">%1$d×%2$d در Pictures/North ذخیره شد</string>
+    <string name="capture_failed">گرفتن عکس ناموفق بود: %1$s</string>
+    <string name="export_failed">خروجی ناموفق بود: %1$s</string>
+    <string name="recording_failed">ضبط ناموفق بود</string>
+    <string name="cant_open_photo">عکس باز نشد: %1$s</string>
+    <string name="preview_failed">پیش‌نمایش ناموفق بود: %1$s</string>
+    <string name="record">ضبط</string>
+    <string name="stop">توقف</string>
+    <!-- effect kinds -->
+    <string name="fx_none">هیچ</string>
+    <string name="fx_color">رنگ</string>
+    <string name="fx_texture">بافت</string>
+    <string name="fx_light">نور</string>
+    <string name="fx_halation">هاله</string>
+    <string name="fx_bloom">درخشش</string>
+    <string name="fx_leak">نشت نور</string>
+    <string name="fx_blur">محو</string>
+    <string name="fx_vignette">وینیت</string>
+    <string name="fx_fisheye">چشم‌ماهی</string>
+    <string name="fx_threshold">آستانه</string>
+    <string name="fx_neon">نئون</string>
+    <string name="fx_pixel">پیکسل</string>
+    <string name="fx_scanline">خط اسکن</string>
+    <string name="fx_distortion">محو اعوجاجی</string>
+    <string name="fx_solarize">سولاریز</string>
+    <string name="fx_unsharp">شارپ ماسک</string>
+    <string name="fx_stretch">کشیدگی</string>
+    <string name="fx_posterize">پوسترایز</string>
+    <string name="fx_chromatic">انحراف رنگی</string>
+    <string name="fx_colorshift">جابه‌جایی رنگ</string>
+    <string name="fx_mirror">آینه</string>
+    <string name="fx_invert">وارونه</string>
+    <string name="fx_channelmixer">میکسر کانال</string>
+    <string name="fx_glitch">گلیچ</string>
+
+    <!-- preset names -->
+    <string name="preset_natural">طبیعی</string>
+    <string name="preset_amber">کهربا</string>
+    <string name="preset_print">چاپ</string>
+    <string name="preset_ember">اخگر</string>
+    <string name="preset_slide">اسلاید</string>
+    <string name="preset_silver">نقره‌ای</string>
+    <string name="preset_glow">درخشان</string>
+    <string name="preset_clear">شفاف</string>
+    <string name="preset_golden">ساعت طلایی</string>
+    <string name="preset_night">شب</string>
+    <string name="preset_sepia">سپیا</string>
+    <string name="preset_cyan">سیانوتایپ</string>
+    <string name="preset_pastel">پاستل</string>
+    <string name="preset_noir">نوآر</string>
+    <string name="preset_vivid">زنده</string>
+    <string name="preset_lomo">لومو</string>
+    <string name="preset_moss">خزه</string>
+    <string name="preset_dusk">غروب</string>
+    <string name="preset_bleach">بلیچ</string>
+    <string name="preset_chrome">کروم</string>
+    <string name="preset_retro">رترو</string>
+    <string name="preset_dream">رؤیا</string>
+</resources>

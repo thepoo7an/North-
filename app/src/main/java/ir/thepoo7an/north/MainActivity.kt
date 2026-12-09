@@ -42,8 +42,10 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
                 }
                 var asked by remember { mutableStateOf(false) }
-                // Storage needs no runtime grant on minSdk 29+ (scoped storage via MediaStore).
-                val perms = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+                // Only the camera at launch. Storage needs no runtime grant on minSdk 29+
+                // (scoped storage via MediaStore) and the microphone is requested the first
+                // time the user switches to video, so a photo-only user never sees that dialog.
+                val perms = arrayOf(Manifest.permission.CAMERA)
                 val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
                     asked = true
                     granted = it[Manifest.permission.CAMERA] == true

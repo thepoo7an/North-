@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import ir.thepoo7an.north.R
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,7 +57,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
     LaunchedEffect(uri) {
         source = runCatching { withContext(Dispatchers.IO) { PhotoCapture.loadUpright(context, uri, PREVIEW_MAX) } }
             .getOrElse { e ->
-                Toast.makeText(context, "Can't open photo: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.cant_open_photo, e.message ?: ""), Toast.LENGTH_SHORT).show()
                 onClose()
                 null
             }
@@ -67,7 +69,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
         shown = runCatching {
             withContext(PhotoProcessor.dispatcher) { PhotoProcessor.process(src, state.layers).bitmap }
         }.getOrElse { e ->
-            Toast.makeText(context, "Preview failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.preview_failed, e.message ?: ""), Toast.LENGTH_SHORT).show()
             null
         }
     }
@@ -80,15 +82,15 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassIcon(NorthIcons.Back, "Back", onClick = onClose, size = 38.dp)
-            Text("Edit", color = NorthColors.Cream, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            Text(stringResource(R.string.edit), color = NorthColors.Cream, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             ExportButton(exporting = exporting, enabled = source != null) {
                 exporting = true
                 scope.launch {
                     val msg = runCatching { PhotoCapture.exportEdited(context, uri, state.layers) }
                         .fold({ photo ->
-                            if (photo.downscaled) "Saved ${photo.width}\u00d7${photo.height} to Pictures/North"
-                            else "Saved to Pictures/North"
-                        }, { "Export failed: ${it.message}" })
+                            if (photo.downscaled) context.getString(R.string.saved_size, photo.width, photo.height)
+                            else context.getString(R.string.saved_to)
+                        }, { context.getString(R.string.export_failed, it.message ?: "") })
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     exporting = false
                 }
@@ -128,7 +130,7 @@ fun EditorScreen(uri: Uri, onClose: () -> Unit, vm: CameraViewModel = viewModel(
                     .padding(horizontal = 14.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Layers", color = NorthColors.Cream, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.layers), color = NorthColors.Cream, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 LayerEditor(vm, state)
                 Spacer(Modifier.height(10.dp))
@@ -154,6 +156,6 @@ private fun ExportButton(exporting: Boolean, enabled: Boolean, onClick: () -> Un
             Icon(NorthIcons.Check, null, tint = NorthColors.Black, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(6.dp))
-        Text("Save", color = NorthColors.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.save), color = NorthColors.Black, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

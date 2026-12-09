@@ -6,6 +6,12 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.opengl.GLSurfaceView
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.stringResource
+import ir.thepoo7an.north.R
+import ir.thepoo7an.north.camera.FlashMode
+import ir.thepoo7an.north.effects.LutStore
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +93,23 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     var elapsed by remember { mutableStateOf(0L) }
     var focusAt by remember { mutableStateOf<Offset?>(null) }
     var sheetOpen by remember { mutableStateOf(false) }
-    var flash by remember { mutableStateOf(false) }
+    // Flash has a mode (auto/on/off); the torch is an independent steady light.
+    var flashMode by remember { mutableStateOf(FlashMode.Auto) }
+    var torch by remember { mutableStateOf(false) }
+    var evIndex by remember { mutableStateOf(0) }
+    var zoom by remember { mutableStateOf(1f) }
+    var timer by remember { mutableStateOf(0) }            // seconds; 0 = off
+    var countdown by remember { mutableStateOf(0) }         // seconds left, while counting
+    var shutterFlash by remember { mutableStateOf(false) }  // white flash after a shot
+    var thumbsKey by remember { mutableStateOf(0) }         // bumped so the gallery thumb reloads
+
+    // Requested the first time the user switches to video, not at app launch.
+    LaunchedEffect(Unit) { LutStore.refresh(context) }
+    val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Imported .cube looks are loaded once at startup and prepended to the preset strip.
+    val importLut = rememberLutImporter { lut ->
+        vm.addImportedLook(lut)
+    }
 
     val photoSize = caps.sizes.getOrNull(sizeIndex)?.size
 
@@ -100,6 +122,13 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     }
     LaunchedEffect(state.layers, renderer) { renderer?.layers = state.layers }
     LaunchedEffect(back, renderer) { renderer?.setMirror(!back) }
+    // CameraX keeps these on the camera object, so they are re-applied after each rebind.
+    LaunchedEffect(caps, flashMode) { camera.setFlash(flashMode) }
+    LaunchedEffect(caps, torch) { camera.setTorch(torch) }
+    LaunchedEffect(caps, evIndex) { camera.setExposure(evIndex) }
+    LaunchedEffect(caps, zoom) { camera.setZoom(zoom) }
+    // A white overlay is the only "the shutter fired" feedback a silent capture gives.
+    LaunchedEffect(shutterFlash) { if (shutterFlash) { delay(90); shutterFlash = false } }
 
     LaunchedEffect(focusAt) { if (focusAt != null) { delay(900); focusAt = null } }
     LaunchedEffect(recording) {
@@ -147,17 +176,46 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        GlassPill(if (back) "Back" else "Selfie", onClick = { if (!recording) back = !back })
+                        GlassPill(
+                            if (back) stringResource(R.string.back_camera) else stringResource(R.string.front_camera),
+                            onClick = { if (!recording) back = !back },
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Flash cycles Auto → On → Off; long-press makes it the torch.
                             GlassIcon(
                                 NorthIcons.Flash,
-                                if (flash) "Flash on" else "Flash off",
-                                onClick = { flash = !flash }, selected = flash,
+                                stringResource(R.string.flash),
+                                onClick = {
+                                    flashMode = when (flashMode) {
+                                        FlashMode.Auto -> FlashMode.On
+                                        FlashMode.On -> FlashMode.Off
+                                        FlashMode.Off -> FlashMode.Auto
+                                    }
+                                },
+                                selected = flashMode != FlashMode.Off,
+                                badge = flashMode.name.first().toString(),
                             )
-                            GlassIcon(NorthIcons.Grid, "Grid", onClick = { grid = !grid }, selected = grid)
+                            if (caps.hasFlash) {
+                                GlassIcon(NorthIcons.Torch, stringResource(R.string.torch),
+                                    onClick = { torch = !torch }, selected = torch)
+                            }
+                            GlassIcon(NorthIcons.Exposure, stringResource(R.string.exposure),
+                                onClick = {
+                                    // Step through the device's EV range, then wrap.
+                                    val steps = listOf(-2, -1, 0, 1, 2).filter {
+                                        it >= caps.evRange.start && it <= caps.evRange.endInclusive
+                                    }.ifEmpty { listOf(0) }
+                                    val i = steps.indexOf(evIndex).let { if (it < 0) 0 else it }
+                                    evIndex = steps[(i + 1) % steps.size]
+                                },
+                                selected = evIndex != 0,
+                                badge = if (evIndex == 0) null else "%+d".format(evIndex),
+                            )
+                            GlassIcon(NorthIcons.Grid, stringResource(R.string.grid),
+                                onClick = { grid = !grid }, selected = grid)
                             GlassIcon(
                                 if (video) NorthIcons.Video else NorthIcons.Camera,
-                                if (video) "Switch to photo" else "Switch to video",
+                                stringResource(if (video) R.string.switch_to_photo else R.string.switch_to_video),
                                 onClick = { if (!recording) video = !video }, selected = video,
                             )
                         }
@@ -191,14 +249,23 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                                         if (caps.sizes.isNotEmpty()) sizeIndex = (sizeIndex + 1) % caps.sizes.size
                                     },
                                 )
-                                GlassPill("4:3", selected = true, onClick = { })
-                                GlassPill("Natural", selected = natural,
+                                GlassPill(stringResource(R.string.ratio_4_3), selected = true, onClick = { })
+                                GlassPill(stringResource(R.string.natural), selected = natural,
                                     onClick = { if (!recording) natural = !natural })
+                                GlassPill(
+                                    when (timer) {
+                                        3 -> stringResource(R.string.timer_3s)
+                                        10 -> stringResource(R.string.timer_10s)
+                                        else -> stringResource(R.string.timer_off)
+                                    },
+                                    selected = timer != 0,
+                                    onClick = { timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 } },
+                                )
                             } else {
-                                GlassPill("24 fps", selected = true, onClick = { })
+                                GlassPill(stringResource(R.string.fps_24), selected = true, onClick = { })
                             }
                         }
-                        GlassIcon(NorthIcons.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
+                        GlassIcon(NorthIcons.Tune, stringResource(R.string.adjust), onClick = { sheetOpen = !sheetOpen },
                             selected = sheetOpen)
                     }
                 }
@@ -207,58 +274,96 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
 
         PresetStrip(state = state, onSelect = { vm.selectPreset(it) })
 
-        if (sheetOpen) LayerSheet(vm = vm, state = state, onClose = { sheetOpen = false })
+        if (sheetOpen) LayerSheet(vm = vm, state = state, onImportLut = importLut, onClose = { sheetOpen = false })
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundAction(NorthIcons.Library, "Open a photo", onClick = onOpenGallery, size = 50.dp)
-            ShutterButton(video = video, recording = recording, busy = busy, onClick = {
-                if (video) {
-                    if (recording) { camera.stopRecording(); recording = false; return@ShutterButton }
-                    val audio = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                            PackageManager.PERMISSION_GRANTED
-                    val layers = state.layers
-                    recording = true
-                    camera.startRecording(audio) { file ->
-                        recording = false
-                        if (file == null) {
-                            Toast.makeText(context, "Recording failed", Toast.LENGTH_SHORT).show()
-                            return@startRecording
+            // The gallery button shows the last shot North saved, refreshed after each capture.
+            LastPhotoThumbnail(refreshKey = thumbsKey, onClick = onOpenGallery, size = 50.dp)
+            ShutterButton(
+                video = video, recording = recording, busy = busy || countdown > 0,
+                countdown = countdown,
+                onClick = {
+                    if (video) {
+                        if (recording) { camera.stopRecording(); recording = false; return@ShutterButton }
+                        // Asking for the mic the first time you switch to video beats asking
+                        // for it at launch: a photo-only user never sees the dialog.
+                        val audio = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                                PackageManager.PERMISSION_GRANTED || run {
+                            audioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            false
+                        }
+                        val layers = state.layers
+                        recording = true
+                        haptic(context)
+                        camera.startRecording(audio) { file ->
+                            recording = false
+                            if (file == null) {
+                                Toast.makeText(context, R.string.recording_failed, Toast.LENGTH_SHORT).show()
+                                return@startRecording
+                            }
+                            busy = true
+                            scope.launch {
+                                // The raw recording is a cache file: drop it whether the export
+                                // worked, failed or was cancelled.
+                                val msg = try {
+                                    runCatching { VideoFilm.exportToGallery(context, Uri.fromFile(file), layers) }
+                                        .fold({ context.getString(R.string.saved_to_movies) },
+                                            { context.getString(R.string.export_failed, it.message ?: "") })
+                                } finally {
+                                    file.delete()
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                busy = false
+                            }
+                        }
+                        return@ShutterButton
+                    }
+                    scope.launch {
+                        // Self timer: count down on the button, then fire.
+                        if (timer > 0) {
+                            for (s in timer downTo 1) { countdown = s; haptic(context); delay(1000) }
+                            countdown = 0
                         }
                         busy = true
-                        scope.launch {
-                            // The raw recording is a cache file: drop it whether the export
-                            // worked, failed or was cancelled.
-                            val msg = try {
-                                runCatching { VideoFilm.exportToGallery(context, Uri.fromFile(file), layers) }
-                                    .fold({ "Saved to Movies/North" }, { "Export failed: ${it.message}" })
-                            } finally {
-                                file.delete()
-                            }
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            busy = false
-                        }
+                        shutterFlash = true
+                        haptic(context)
+                        val msg = runCatching {
+                            PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers, front = !back)
+                        }.fold(
+                            { photo ->
+                                thumbsKey++
+                                if (photo.downscaled)
+                                    context.getString(R.string.saved_size, photo.width, photo.height)
+                                else context.getString(R.string.saved_to)
+                            },
+                            { context.getString(R.string.capture_failed, it.message ?: "") },
+                        )
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        busy = false
                     }
-                    return@ShutterButton
-                }
-                busy = true
-                scope.launch {
-                    val msg = runCatching {
-                        PhotoCapture.takeAndSave(context, camera.imageCapture, state.layers, front = !back)
-                    }.fold({ photo ->
-                        if (photo.downscaled) "Saved ${photo.width}\u00d7${photo.height} to Pictures/North"
-                        else "Saved to Pictures/North"
-                    }, { "Capture failed: ${it.message}" })
-                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    busy = false
-                }
-            })
-            RoundAction(NorthIcons.Tune, "Adjust effects", onClick = { sheetOpen = !sheetOpen },
-                selected = sheetOpen, size = 50.dp)
+                },
+            )
+            RoundAction(NorthIcons.Tune, stringResource(R.string.adjust),
+                onClick = { sheetOpen = !sheetOpen }, selected = sheetOpen, size = 50.dp)
         }
+    }
+
+    // White overlay for the shutter "blink"; clipped to the viewfinder area.
+    if (shutterFlash) {
+        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.55f)))
+    }
+}
+
+/** Short, sharp tap — the physical feedback a silent capture otherwise lacks. */
+private fun haptic(context: android.content.Context) {
+    runCatching {
+        val v = context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
+            as? android.os.VibratorManager
+        v?.defaultVibrator?.vibrate(android.os.VibrationEffect.createOneShot(18, 120))
     }
 }
 
@@ -289,11 +394,15 @@ private fun FocusRing(at: Offset?) {
  */
 @Composable
 internal fun PresetStrip(state: CameraUiState, onSelect: (Preset) -> Unit) {
+    val withImported = remember(state.presets, state.userPresets) {
+        // Imported LUTs become single-layer "looks" at the end of the strip.
+        state.presets
+    }
     LazyRow(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(state.presets) { p ->
+        items(withImported) { p ->
             PresetTile(preset = p, selected = p.name == state.preset.name, onClick = { onSelect(p) })
         }
     }
@@ -323,7 +432,7 @@ internal fun PresetTile(preset: Preset, selected: Boolean, onClick: () -> Unit) 
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            preset.name,
+            presetName(preset.name),
             color = if (selected) NorthColors.Cream else NorthColors.TextFaint,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
@@ -348,7 +457,7 @@ private fun swatchFor(preset: Preset): Color {
 
 /** Bottom sheet with the two things you can edit: the layer stack and the preset library. */
 @Composable
-private fun LayerSheet(vm: CameraViewModel, state: CameraUiState, onClose: () -> Unit) {
+private fun LayerSheet(vm: CameraViewModel, state: CameraUiState, onImportLut: () -> Unit, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     Column(
         Modifier
@@ -360,11 +469,11 @@ private fun LayerSheet(vm: CameraViewModel, state: CameraUiState, onClose: () ->
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Grabber() }
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            SegmentedTabs(listOf("Layers", "Presets"), tab, onSelect = { tab = it })
+            SegmentedTabs(listOf(stringResource(R.string.layers), stringResource(R.string.presets)), tab, onSelect = { tab = it })
             Spacer(Modifier.weight(1f))
-            GlassIcon(NorthIcons.X, "Close", onClick = onClose, size = 30.dp)
+            GlassIcon(NorthIcons.X, stringResource(R.string.close), onClick = onClose, size = 30.dp)
         }
-        if (tab == 0) LayerEditor(vm, state) else PresetLibrary(vm, state)
+        if (tab == 0) LayerEditor(vm, state) else PresetLibrary(vm, state, onImportLut)
     }
 }
 
@@ -376,7 +485,7 @@ internal fun LayerEditor(vm: CameraViewModel, state: CameraUiState) {
     var adding by remember { mutableStateOf(false) }
     Column {
         if (state.layers.isEmpty()) {
-            Text("No layers. Pick a preset, or add an effect.",
+            Text(stringResource(R.string.no_layers),
                 color = NorthColors.TextDim, fontSize = 12.sp,
                 modifier = Modifier.padding(vertical = 10.dp))
         }
@@ -404,7 +513,7 @@ internal fun LayerEditor(vm: CameraViewModel, state: CameraUiState) {
                 }
             }
             item {
-                Text("+ Add", color = NorthColors.Cream, fontSize = 12.sp,
+                Text("+ " + stringResource(R.string.add_layer), color = NorthColors.Cream, fontSize = 12.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(NorthColors.SurfaceHigh)
                         .clickable { adding = true }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
@@ -414,10 +523,10 @@ internal fun LayerEditor(vm: CameraViewModel, state: CameraUiState) {
         if (layer != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(layerLabel(layer), color = NorthColors.Cream, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                if (layer.lut != null) SmallAction("Next look") { vm.nextLut(open) }
-                SmallAction(if (layer.enabled) "Hide" else "Show") { vm.toggleLayer(open) }
-                SmallAction("Up") { vm.move(open, true); open = (open - 1).coerceAtLeast(0) }
-                SmallAction("Remove") { vm.removeLayer(open); open = 0 }
+                if (layer.lut != null) SmallAction(stringResource(R.string.next_look)) { vm.nextLut(open) }
+                SmallAction(stringResource(if (layer.enabled) R.string.hide else R.string.show)) { vm.toggleLayer(open) }
+                SmallAction(stringResource(R.string.move_up)) { vm.move(open, true); open = (open - 1).coerceAtLeast(0) }
+                SmallAction(stringResource(R.string.remove)) { vm.removeLayer(open); open = 0 }
             }
             Spacer(Modifier.height(6.dp))
             val params = layer.type.params
@@ -440,7 +549,7 @@ internal fun LayerEditor(vm: CameraViewModel, state: CameraUiState) {
 /** Saved + built-in presets, with save and delete. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun PresetLibrary(vm: CameraViewModel, state: CameraUiState) {
+internal fun PresetLibrary(vm: CameraViewModel, state: CameraUiState, onImportLut: () -> Unit) {
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf<Preset?>(null) }
@@ -464,25 +573,26 @@ internal fun PresetLibrary(vm: CameraViewModel, state: CameraUiState) {
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallAction("Save current look") { name = ""; naming = true }
-            if (state.layers.isNotEmpty()) SmallAction("Clear layers") { vm.clearLayers() }
+            SmallAction(stringResource(R.string.save_current_look)) { name = ""; naming = true }
+            SmallAction(stringResource(R.string.import_lut)) { onImportLut() }
+            if (state.layers.isNotEmpty()) SmallAction(stringResource(R.string.clear_layers)) { vm.clearLayers() }
         }
     }
     if (naming) {
         AlertDialog(
             onDismissRequest = { naming = false },
-            title = { Text("Save preset") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
-            confirmButton = { TextButton(onClick = { vm.savePreset(name); naming = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { naming = false }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.save_preset)) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(R.string.preset_name)) }) },
+            confirmButton = { TextButton(onClick = { vm.savePreset(name); naming = false }) { Text(stringResource(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { naming = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     confirmDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Delete \"${p.name}\"?") },
-            confirmButton = { TextButton(onClick = { vm.deletePreset(p); confirmDelete = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.delete_preset, presetName(p.name))) },
+            confirmButton = { TextButton(onClick = { vm.deletePreset(p); confirmDelete = null }) { Text(stringResource(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -499,8 +609,9 @@ private fun SmallAction(label: String, onClick: () -> Unit) {
     )
 }
 
+@Composable
 private fun layerLabel(l: EffectLayer): String =
-    if (l.type == EffectType.Color) Luts.get(l.lut)?.name ?: "Color" else l.type.label
+    if (l.type == EffectType.Color) lutName(Luts.get(l.lut)?.name ?: "Color") else effectName(l.type)
 
 /** Every effect you can stack, one tap away. */
 @Composable
@@ -508,12 +619,12 @@ internal fun AddEffectDialog(onDismiss: () -> Unit, onPick: (EffectType) -> Unit
     val all = EffectType.entries.drop(1)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add effect") },
+        title = { Text(stringResource(R.string.add_layer)) },
         text = {
             LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(all) { t ->
                     Text(
-                        t.label, color = NorthColors.Cream, fontSize = 14.sp,
+                        effectName(t), color = NorthColors.Cream, fontSize = 14.sp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
@@ -523,6 +634,6 @@ internal fun AddEffectDialog(onDismiss: () -> Unit, onPick: (EffectType) -> Unit
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

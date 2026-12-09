@@ -44,7 +44,14 @@ data class PhotoSize(val label: String, val size: Size)
 data class CameraCaps(
     val sizes: List<PhotoSize> = emptyList(),
     val sensorRotation: Int = 90,
+    val hasFlash: Boolean = false,
+    /** Zoom range, starting at 1x. [maxZoom] is 1 on lenses without optical/digital zoom. */
+    val maxZoom: Float = 1f,
+    val evRange: ClosedFloatingPointRange<Float> = -2f..2f,
 )
+
+/** Flash mode for the *still* capture; the torch is a separate, independent light. */
+enum class FlashMode { Auto, On, Off }
 
 /**
  * Binds CameraX Preview into the GL renderer's SurfaceTexture plus a full-res ImageCapture,
@@ -76,7 +83,32 @@ class CameraController(private val context: Context) {
     fun stopRecording() { recording?.stop() }
     private var preview: Preview? = null
 
+    fun setFlash(mode: FlashMode) {
+        imageCapture.flashMode = when (mode) {
+            FlashMode.Auto -> ImageCapture.FLASH_MODE_AUTO
+            FlashMode.On -> ImageCapture.FLASH_MODE_ON
+            FlashMode.Off -> ImageCapture.FLASH_MODE_OFF
+        }
+    }
+
+    /** Torch is a preview-camera property, so it has to be re-applied after every rebind. */
+    fun setTorch(on: Boolean) {
+        camera?.cameraControl?.enableTorch(on)
+    }
+
+    /** Exposure compensation in EV, clamped to the device's own range by CameraX. */
+    fun setExposure(index: Int) {
+        camera?.cameraControl?.setExposureCompensationIndex(index)
+    }
+
+    /** Linear zoom, 1x .. [CameraCaps.maxZoom]. */
+    fun setZoom(ratio: Float) {
+        camera?.cameraControl?.setZoomRatio(ratio.coerceAtLeast(1f))
+    }
+
     fun bind(owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?, natural: Boolean, video: Boolean, onCaps: (CameraCaps) -> Unit) {
+        // Rebinding replaces the camera object, so the torch state and zoom are re-applied by
+        // the caller after onCaps fires (see CameraScreen).
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             val provider = future.get()
@@ -137,9 +169,14 @@ class CameraController(private val context: Context) {
             all.filter { abs(it.width.toLong() * it.height / 1e6f - mp) <= mp * 0.2f }
                 .maxByOrNull { it.width.toLong() * it.height }?.let { PhotoSize("${mp}MP", it) }
         }
+        val zoomState = cam.cameraInfo.zoomState.value
         return CameraCaps(
             sizes = sizes,
             sensorRotation = cam.cameraInfo.getSensorRotationDegrees(Surface.ROTATION_0),
+            hasFlash = cam.cameraInfo.hasFlashUnit(),
+            maxZoom = zoomState?.maxZoomRatio ?: 1f,
+            evRange = cam.cameraInfo.exposureState.exposureCompensationRange
+                .let { it.lower.toFloat()..it.upper.toFloat() },
         )
     }
 }

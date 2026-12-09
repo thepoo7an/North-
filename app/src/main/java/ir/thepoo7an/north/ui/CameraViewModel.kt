@@ -19,8 +19,10 @@ data class CameraUiState(
     val editing: Boolean = false,
     /** True once a layer control was touched after applying [preset]. */
     val modified: Boolean = false,
+    /** Looks imported from .cube files; not persisted here, their files are (see LutStore). */
+    val importedLooks: List<Preset> = emptyList(),
 ) {
-    val presets: List<Preset> get() = Presets.all + userPresets
+    val presets: List<Preset> get() = Presets.all + importedLooks + userPresets
 }
 
 class CameraViewModel(app: Application) : AndroidViewModel(app) {
@@ -47,6 +49,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun move(i: Int, up: Boolean) = _state.update { s ->
         val j = if (up) i - 1 else i + 1
         if (j !in s.layers.indices) s else s.copy(layers = s.layers.toMutableList().apply { add(j, removeAt(i)) })
+    }
+
+    /** Adds an imported .cube look as a selectable preset at the end of the strip. */
+    fun addImportedLook(lut: ir.thepoo7an.north.effects.Lut) = _state.update { s ->
+        val look = Preset(lut.name, listOf(EffectLayer(EffectType.Color, lut = lut.id)))
+        val presets = s.importedLooks.filterNot { it.name == look.name } + look
+        s.copy(importedLooks = presets, preset = look, layers = look.layers, modified = false)
     }
 
     fun savePreset(name: String) = _state.update { s ->

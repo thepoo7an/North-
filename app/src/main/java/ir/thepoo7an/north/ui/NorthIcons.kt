@@ -32,6 +32,25 @@ object NorthIcons {
         moveTo(10f, 18f); arcToRelative(2f, 2f, 0f, true, true, 0.01f, 0f)
     }
 
+    /** Torch: a bulb with rays. */
+    val Torch: ImageVector = icon("Torch") {
+        moveTo(9.5f, 3f); lineTo(14.5f, 3f); lineTo(14.5f, 8f); lineTo(13f, 10f); lineTo(13f, 15f)
+        lineTo(11f, 15f); lineTo(11f, 10f); lineTo(9.5f, 8f); close()
+        moveTo(11f, 15f); lineTo(11f, 21f); lineTo(13f, 21f); lineTo(13f, 15f)
+        moveTo(6f, 5f); lineTo(3f, 4f)
+        moveTo(6f, 9f); lineTo(3.5f, 10f)
+        moveTo(18f, 5f); lineTo(21f, 4f)
+        moveTo(18f, 9f); lineTo(20.5f, 10f)
+    }
+
+    /** Exposure compensation: a plus/minus in a circle. */
+    val Exposure: ImageVector = icon("Exposure") {
+        moveTo(12f, 3f); arcToRelative(9f, 9f, 0f, true, true, 0.01f, 0f)
+        moveTo(7.5f, 9f); lineTo(12.5f, 9f)
+        moveTo(10f, 6.5f); lineTo(10f, 11.5f)
+        moveTo(14f, 15f); lineTo(19f, 15f)
+    }
+
     /** Flash bolt. */
     val Flash: ImageVector = icon("Flash") {
         moveTo(13f, 2f); lineTo(5f, 13.5f); lineTo(11f, 13.5f); lineTo(10f, 22f)

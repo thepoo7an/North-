@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import ir.thepoo7an.north.R
 import ir.thepoo7an.north.ui.theme.NorthColors
 
 /**
@@ -27,18 +29,14 @@ fun PermissionScreen(permanentlyDenied: Boolean, onRetry: () -> Unit, onOpenGall
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("North needs the camera", style = MaterialTheme.typography.headlineSmall, color = NorthColors.Cream)
+        Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.headlineSmall, color = NorthColors.Cream)
         Spacer(Modifier.height(12.dp))
         Text(
-            if (permanentlyDenied) {
-                "Camera access is off. Turn it on in Settings, then come back — or edit a photo from your library."
-            } else {
-                "To shoot photos and video, allow camera access when asked. You can still edit photos from your library."
-            },
+            stringResource(if (permanentlyDenied) R.string.perm_body_denied else R.string.perm_body),
             color = NorthColors.TextDim, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Try again") }
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.perm_grant)) }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = {
@@ -49,13 +47,13 @@ fun PermissionScreen(permanentlyDenied: Boolean, onRetry: () -> Unit, onOpenGall
         ) {
             Icon(NorthIcons.Settings, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Open settings")
+            Text(stringResource(R.string.perm_settings))
         }
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = onOpenGallery, modifier = Modifier.fillMaxWidth()) {
             Icon(NorthIcons.Library, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Edit a photo instead", color = NorthColors.Cream)
+            Text(stringResource(R.string.perm_gallery), color = NorthColors.Cream)
         }
     }
 }

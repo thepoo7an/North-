@@ -1,1 +1,129 @@
-<resources><string name="app_name">North</string></resources>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">North</string>
+
+    <!-- permission screen -->
+    <string name="perm_title">North needs the camera</string>
+    <string name="perm_body">Allow camera access to shoot photos and video with film presets. You can still edit photos from your library.</string>
+    <string name="perm_body_denied">Camera access is off. Turn it on in Settings, then come back.</string>
+    <string name="perm_grant">Allow</string>
+    <string name="perm_settings">Open settings</string>
+    <string name="perm_gallery">Edit a photo instead</string>
+
+    <!-- camera chrome -->
+    <string name="shutter">Shutter</string>
+    <string name="flash">Flash</string>
+    <string name="torch">Torch</string>
+    <string name="exposure">Exposure</string>
+    <string name="zoom">Zoom</string>
+    <string name="timer">Timer</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_3s">3s</string>
+    <string name="timer_10s">10s</string>
+    <string name="grid">Grid</string>
+    <string name="natural">Natural</string>
+    <string name="processed">Processed</string>
+    <string name="photo_mode">Photo or video</string>
+    <string name="switch_to_photo">Switch to photo</string>
+    <string name="switch_to_video">Switch to video</string>
+    <string name="switch_camera">Switch camera</string>
+    <string name="front_camera">Selfie</string>
+    <string name="back_camera">Back</string>
+    <string name="ratio_4_3">4:3</string>
+    <string name="fps_24">24 fps</string>
+
+    <!-- presets / layers -->
+    <string name="preset">Preset</string>
+    <string name="presets">Presets</string>
+    <string name="layers">Layers</string>
+    <string name="adjust">Adjust effects</string>
+    <string name="add_layer">Add effect</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="save_preset">Save preset</string>
+    <string name="preset_name">Name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="delete_preset">Delete \"%1$s\"?</string>
+    <string name="clear_layers">Clear layers</string>
+    <string name="save_current_look">Save current look</string>
+    <string name="no_layers">No layers. Pick a preset, or add an effect.</string>
+    <string name="next_look">Next look</string>
+    <string name="hide">Hide</string>
+    <string name="show">Show</string>
+    <string name="move_up">Up</string>
+    <string name="remove">Remove</string>
+
+    <!-- LUT import -->
+    <string name="import_lut">Import .cube LUT</string>
+    <string name="lut_imported">LUT imported</string>
+    <string name="lut_invalid">Invalid LUT file</string>
+
+    <!-- editor -->
+    <string name="edit">Edit</string>
+    <string name="gallery">Open a photo</string>
+    <string name="exporting">Exporting…</string>
+
+    <!-- results -->
+    <string name="saved_to">Saved to Pictures/North</string>
+    <string name="saved_to_movies">Saved to Movies/North</string>
+    <string name="saved_size">Saved %1$d×%2$d to Pictures/North</string>
+    <string name="capture_failed">Capture failed: %1$s</string>
+    <string name="export_failed">Export failed: %1$s</string>
+    <string name="recording_failed">Recording failed</string>
+    <string name="cant_open_photo">Can\'t open photo: %1$s</string>
+    <string name="preview_failed">Preview failed: %1$s</string>
+    <string name="record">Record</string>
+    <string name="stop">Stop</string>
+    <!-- effect kinds -->
+    <string name="fx_none">None</string>
+    <string name="fx_color">Color</string>
+    <string name="fx_texture">Texture</string>
+    <string name="fx_light">Light</string>
+    <string name="fx_halation">Halation</string>
+    <string name="fx_bloom">Bloom</string>
+    <string name="fx_leak">Light Leak</string>
+    <string name="fx_blur">Blur</string>
+    <string name="fx_vignette">Vignette</string>
+    <string name="fx_fisheye">Fisheye</string>
+    <string name="fx_threshold">Threshold</string>
+    <string name="fx_neon">Neon</string>
+    <string name="fx_pixel">Pixel</string>
+    <string name="fx_scanline">Scan Line</string>
+    <string name="fx_distortion">Distortion Blur</string>
+    <string name="fx_solarize">Solarize</string>
+    <string name="fx_unsharp">Unsharp Mask</string>
+    <string name="fx_stretch">Stretch</string>
+    <string name="fx_posterize">Posterize</string>
+    <string name="fx_chromatic">Chromatic Aberration</string>
+    <string name="fx_colorshift">Color Shift</string>
+    <string name="fx_mirror">Mirror</string>
+    <string name="fx_invert">Invert</string>
+    <string name="fx_channelmixer">Channel Mixer</string>
+    <string name="fx_glitch">Glitch</string>
+
+    <!-- preset names -->
+    <string name="preset_natural">Natural</string>
+    <string name="preset_amber">Amber</string>
+    <string name="preset_print">Print</string>
+    <string name="preset_ember">Ember</string>
+    <string name="preset_slide">Slide</string>
+    <string name="preset_silver">Silver</string>
+    <string name="preset_glow">Glow</string>
+    <string name="preset_clear">Clear</string>
+    <string name="preset_golden">Golden Hour</string>
+    <string name="preset_night">Night</string>
+    <string name="preset_sepia">Sepia</string>
+    <string name="preset_cyan">Cyanotype</string>
+    <string name="preset_pastel">Pastel</string>
+    <string name="preset_noir">Noir</string>
+    <string name="preset_vivid">Vivid</string>
+    <string name="preset_lomo">Lomo</string>
+    <string name="preset_moss">Moss</string>
+    <string name="preset_dusk">Dusk</string>
+    <string name="preset_bleach">Bleach</string>
+    <string name="preset_chrome">Chrome</string>
+    <string name="preset_retro">Retro</string>
+    <string name="preset_dream">Dream</string>
+</resources>

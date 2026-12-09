@@ -63,6 +63,7 @@ fun GlassIcon(
     selected: Boolean = false,
     size: Dp = 38.dp,
     modifier: Modifier = Modifier,
+    badge: String? = null,
 ) {
     Box(
         modifier
@@ -75,6 +76,11 @@ fun GlassIcon(
     ) {
         Icon(icon, description, tint = if (selected) NorthColors.Black else NorthColors.Cream,
             modifier = Modifier.size(size * 0.5f))
+        // Tiny state read-out (flash mode, EV value) in the corner of the button.
+        if (badge != null) {
+            Text(badge, color = NorthColors.Amber, fontSize = 8.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 1.dp))
+        }
     }
 }
 
@@ -116,6 +122,7 @@ fun ShutterButton(
     busy: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    countdown: Int = 0,
 ) {
     val ring = if (video) NorthColors.Record else NorthColors.Cream
     val centre = when {
@@ -134,7 +141,11 @@ fun ShutterButton(
             .clickable(enabled = !busy, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = NorthColors.Black, strokeWidth = 2.dp)
+        when {
+            countdown > 0 -> Text("$countdown", color = NorthColors.Black, fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold)
+            busy -> CircularProgressIndicator(Modifier.size(22.dp), color = NorthColors.Black, strokeWidth = 2.dp)
+        }
     }
 }
 
