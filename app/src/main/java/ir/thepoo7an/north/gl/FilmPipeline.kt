@@ -116,8 +116,11 @@ class FilmPipeline {
     }
 
     /**
-     * Clockwise sensor rotation as an NDC matrix. The quad is built counter-clockwise, so a
-     * negative angle here is a *clockwise* turn on screen.
+     * CameraX's [degrees] is a *clockwise* turn from the sensor buffer to the screen, while
+     * Matrix.rotateM turns counter-clockwise for a positive angle — hence the negation.
+     *
+     * Verified by simulating the whole pipeline against the documented contract: at 90 the
+     * buffer's top-left corner lands at screen top-right, at 270 it lands bottom-left.
      */
     private fun rotationMatrix(degrees: Int): FloatArray {
         val m = FloatArray(16)
@@ -127,16 +130,26 @@ class FilmPipeline {
     }
 
     /**
-     * Scale that fits the frame inside the view without distortion. The source buffer is
-     * landscape (w x h); when it is turned 90 or 270 its on-screen size is h x w, so a 4:3
-     * sensor becomes a 3:4 portrait frame — matching the viewfinder, not a squashed letterbox.
+     * Undo the stretch that drawing a rectangular buffer into a square quad would cause.
+     *
+     * The quad spans [-1,1] on both axes, so on its own it maps the buffer onto the viewport's
+     * aspect — a 4:3 sensor shown in a 3:4 box would be squashed to 16:9. With no correction
+     * the picture therefore appears at the *viewport's* aspect; the ratio [r] between the real
+     * on-screen aspect and the viewport's says how far off that is. Scaling the larger axis
+     * keeps the frame filled (cover) instead of letterboxing, which is what every camera app
+     * does — and for the normal case (a 4:3 sensor turned upright into a 3:4 frame) r is
+     * exactly 1, so nothing is cropped at all.
      */
     private fun fitScale(degrees: Int, sourceAspect: Float, viewAspect: Float): Pair<Float, Float> {
         if (sourceAspect <= 0f || viewAspect <= 0f) return 1f to 1f
         val turned = degrees == 90 || degrees == 270
-        val w = if (turned) 1f / sourceAspect else sourceAspect   // on-screen width / height
-        val scale = minOf(viewAspect / w, w / viewAspect).coerceAtMost(1f)
-        return (if (viewAspect > w) scale else 1f) to (if (viewAspect > w) 1f else scale)
+        val onScreen = if (turned) 1f / sourceAspect else sourceAspect  // width / height
+        val r = onScreen / viewAspect
+        return when {
+            r > 1f -> r to 1f          // wider than the frame: fill the width, crop vertically
+            r < 1f -> 1f to 1f / r     // narrower: fill the height, crop horizontally
+            else -> 1f to 1f
+        }
     }
 
     private fun lutTexture(id: String): Pair<Int, Int>? = lutTextures[id] ?: Luts.get(id)?.let { l ->
