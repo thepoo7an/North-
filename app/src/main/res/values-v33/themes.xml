@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Predictive back: the attribute only exists from API 33, so it lives in values-v33
+         instead of the base theme (where lint correctly flags it as a NewApi error). -->
+    <style name="Theme.North" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:enableOnBackInvokedCallback">true</item>
+    </style>
+</resources>

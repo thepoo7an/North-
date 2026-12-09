@@ -9,8 +9,5 @@
         <!-- targetSdk 35 forces edge-to-edge anyway; opting in keeps API 29-34 identical
              instead of leaving 48dp of guessed padding under the status bar. -->
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <!-- Android 16+ runs the back animation itself; older versions need the flag or
-             BackHandler/BackHandler-style callbacks just pop the screen. -->
-        <item name="android:enableOnBackInvokedCallback">true</item>
     </style>
 </resources>

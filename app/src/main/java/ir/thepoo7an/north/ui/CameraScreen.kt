@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.opengl.GLSurfaceView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -360,11 +361,14 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
 
 /** Short, sharp tap — the physical feedback a silent capture otherwise lacks. */
 private fun haptic(context: android.content.Context) {
-    runCatching {
-        val v = context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
-            as? android.os.VibratorManager
-        v?.defaultVibrator?.vibrate(android.os.VibrationEffect.createOneShot(18, 120))
+    val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+        (context.getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE)
+            as? android.os.VibratorManager)?.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
     }
+    runCatching { vibrator?.vibrate(android.os.VibrationEffect.createOneShot(18, 120)) }
 }
 
 /**
