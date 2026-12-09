@@ -22,7 +22,8 @@ on iOS — same idea, own colour science, own looks.
       and a `.cube` parser for imports
 - [x] Multi-pass pipeline: one pass per layer, ping-pong FBOs, so layer order changes the
       result. The same pipeline drives preview, photo export and video export.
-- [x] Presets (7 built in) and saved custom presets
+- [x] Presets (22 built in) and saved custom presets
+- [x] Live preset strip: every tile shows the real scene through that preset, refreshed round-robin from the camera frame
 
 **App**
 - [x] Full-bleed viewfinder with glass controls over the image, live-feeling preset strip,
@@ -38,10 +39,8 @@ AGP 9.5.3 (Kotlin built in) with the Compose compiler plugin 2.4.21, Gradle 9.2,
 CI installs the SDK and Gradle; a local build needs SDK 37 and takes no extra setup.
 
 ## Known gaps
-- Preset tiles in the strip are colour swatches, not live thumbnails of the scene yet
 - Video export runs in the app process; a foreground service is still needed for long clips
 - No tests yet, and no `lint` step in CI
-- English UI strings only
 
 ## Project layout
 ```

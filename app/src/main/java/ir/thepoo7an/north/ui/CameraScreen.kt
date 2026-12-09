@@ -134,6 +134,11 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
         )
     }
     LaunchedEffect(state.layers, renderer) { renderer?.layers = state.layers }
+    val thumbs = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
+    LaunchedEffect(state.presets, renderer) {
+        renderer?.thumbPresets = state.presets
+        renderer?.onThumb = { name, bmp -> thumbs[name] = bmp.asImageBitmap() }
+    }
     LaunchedEffect(back, renderer) { renderer?.setMirror(!back) }
     // The view is locked to portrait, so the frame is 3:4; the turn itself comes from CameraX.
     LaunchedEffect(renderer, sensorDegrees, bufferAspect) {
@@ -289,7 +294,7 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
             }
         }
 
-        PresetStrip(state = state, onSelect = { vm.selectPreset(it) })
+        PresetStrip(state = state, thumbs = thumbs, onSelect = { vm.selectPreset(it) })
 
         if (sheetOpen) LayerSheet(vm = vm, state = state, onImportLut = importLut, onClose = { sheetOpen = false })
 
@@ -413,7 +418,11 @@ private fun FocusRing(at: Offset?) {
  * Shared with the editor, so both screens show the same strip.
  */
 @Composable
-internal fun PresetStrip(state: CameraUiState, onSelect: (Preset) -> Unit) {
+internal fun PresetStrip(
+    state: CameraUiState,
+    thumbs: Map<String, androidx.compose.ui.graphics.ImageBitmap> = emptyMap(),
+    onSelect: (Preset) -> Unit,
+) {
     val withImported = remember(state.presets, state.userPresets) {
         // Imported LUTs become single-layer "looks" at the end of the strip.
         state.presets
@@ -423,18 +432,18 @@ internal fun PresetStrip(state: CameraUiState, onSelect: (Preset) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(withImported) { p ->
-            PresetTile(preset = p, selected = p.name == state.preset.name, onClick = { onSelect(p) })
+            PresetTile(preset = p, thumb = thumbs[p.name], selected = p.name == state.preset.name, onClick = { onSelect(p) })
         }
     }
 }
 
 /**
- * One preset tile. Until live thumbnails can be produced from the camera's SurfaceTexture
- * (that needs a second shared EGL context), the tile is a styled swatch rather than a
- * pretend preview: no misleading grey rectangles.
+ * One preset tile: the live scene through that preset when the camera renderer has drawn
+ * one ([thumb]), otherwise a colour swatch of the look (editor, first frames).
  */
 @Composable
-internal fun PresetTile(preset: Preset, selected: Boolean, onClick: () -> Unit) {
+internal fun PresetTile(preset: Preset, thumb: androidx.compose.ui.graphics.ImageBitmap? = null,
+                        selected: Boolean, onClick: () -> Unit) {
     val swatch = remember(preset.name) { swatchFor(preset) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -446,7 +455,10 @@ internal fun PresetTile(preset: Preset, selected: Boolean, onClick: () -> Unit) 
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (preset.layers.isEmpty()) {
+            if (thumb != null) {
+                androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            } else if (preset.layers.isEmpty()) {
                 Text("—", color = NorthColors.TextDim, fontSize = 16.sp)
             }
         }
