@@ -14,7 +14,7 @@ jobs:
           GH_TOKEN: "${{ github.token }}"
           NORTH_KEYSTORE_BASE64: ${{ secrets.NORTH_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
           NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
-          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS || secrets.KEY_ALIAS || 'north' }}
+          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS || secrets.KEY_ALIAS }}
           NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         run: |
           set +e
@@ -27,11 +27,15 @@ jobs:
             echo "--- aliases inside the keystore ---" >> "$out"
             keytool -list -keystore "$RUNNER_TEMP/north.jks" -storepass "$NORTH_KEYSTORE_PASSWORD" 2>&1 \
               | grep -iE "entries|PrivateKeyEntry|Your keystore" >> "$out"
-            echo "--- does alias '${NORTH_KEY_ALIAS}' exist? ---" >> "$out"
-            keytool -list -keystore "$RUNNER_TEMP/north.jks" -storepass "$NORTH_KEYSTORE_PASSWORD" \
-              -alias "$NORTH_KEY_ALIAS" 2>&1 | tail -2 >> "$out"
+            if [ -z "${NORTH_KEY_ALIAS:-}" ]; then
+              NORTH_KEY_ALIAS="$(keytool -list -keystore "$RUNNER_TEMP/north.jks" \
+                -storepass "$NORTH_KEYSTORE_PASSWORD" 2>/dev/null \
+                | awk -F, '/PrivateKeyEntry/ {gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1; exit}')"
+            fi
+            echo "alias used: ${NORTH_KEY_ALIAS:-<none>}" >> "$out"
           fi
           export NORTH_KEYSTORE_PATH="$RUNNER_TEMP/north.jks"
+          export NORTH_KEY_ALIAS
           echo "--- assembleRelease ---" >> "$out"
           gradle :app:assembleRelease -PversionName=0.2.2 -PversionCode=202 > /tmp/g.txt 2>&1
           echo "gradle exit: $?" >> "$out"
