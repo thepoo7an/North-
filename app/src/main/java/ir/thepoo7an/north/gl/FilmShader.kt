@@ -9,8 +9,19 @@ object FilmShader {
 in vec4 aPos;
 in vec4 aTex;
 uniform mat4 uTexMatrix;
+uniform mat4 uRot;    // sensor -> display rotation, in NDC
+uniform vec2 uFit;    // aspect fit, so the frame is never stretched
+uniform float uMirror;
 out vec2 vTex;
-void main() { gl_Position = aPos; vTex = (uTexMatrix * aTex).xy; }
+void main() {
+    vec4 p = uRot * aPos;
+    p.xy *= uFit;
+    // Mirror the *geometry*, not the texture lookup: doing it in uv space would flip the
+    // wrong axis once the frame is rotated, turning a selfie flip into an upside-down image.
+    if (uMirror > 0.5) p.x = -p.x;
+    gl_Position = p;
+    vTex = (uTexMatrix * aTex).xy;
+}
 """
 
     /** [external] = camera OES texture (preview); false = regular 2D texture. */
@@ -55,7 +66,6 @@ vec3 brightBlur(vec2 uv, float r, float th) {
 
 void main() {
     vec2 uv = vTex;
-    if (uMirror > 0.5) uv.x = 1.0 - uv.x;
     vec3 c = S(uv);
     float a = uP[0];
 

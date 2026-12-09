@@ -40,6 +40,8 @@ class FilmPipeline {
         val kind = GLES30.glGetUniformLocation(program, "uKind")
         val p = GLES30.glGetUniformLocation(program, "uP")
         val mirror = GLES30.glGetUniformLocation(program, "uMirror")
+        val rotate = GLES30.glGetUniformLocation(program, "uRot")
+        val fit = GLES30.glGetUniformLocation(program, "uFit")
         val texMatrix = GLES30.glGetUniformLocation(program, "uTexMatrix")
 
         init {
@@ -60,11 +62,19 @@ class FilmPipeline {
     /**
      * Draws [input] through [layers] into [target] (0 = the current window surface).
      * [external] = [input] is a camera OES texture sampled with [texMatrix].
-     * [mirror] = flip horizontally, for the selfie preview and its photos.
+     * [mirror] = flip horizontally on screen, for the selfie preview and its photos.
+     * [rotationDegrees] = clockwise turn from the sensor buffer to the screen. A SurfaceTexture
+     * is *not* a View, so nothing rotates its buffer for us: without this the back camera is
+     * landscape and the front camera is landscape upside down. 0 when the input is already upright.
+     * [sourceAspect] = input width/height; with [viewAspect] it fits the frame instead of
+     * stretching it (a 4:3 buffer drawn into a 3:4 window would otherwise be squashed 16:9).
      */
     fun render(input: Int, external: Boolean, texMatrix: FloatArray, width: Int, height: Int,
-               layers: List<EffectLayer>, target: Int, mirror: Boolean = false) {
+               layers: List<EffectLayer>, target: Int, mirror: Boolean = false,
+               rotationDegrees: Int = 0, sourceAspect: Float = 0f, viewAspect: Float = 0f) {
         ensureTargets(width, height)
+        val rot = rotationMatrix(rotationDegrees)
+        val (fitX, fitY) = fitScale(rotationDegrees, sourceAspect, viewAspect)
         // Pass 0 copies the input upright (camera texMatrix applied), so geometric effects see real image space.
         val passes = listOf<EffectLayer?>(null) + layers.filter { it.enabled }
         passes.forEachIndexed { i, layer ->
@@ -83,7 +93,11 @@ class FilmPipeline {
             GLES30.glUniformMatrix4fv(u.texMatrix, 1, false, if (first) texMatrix else identity, 0)
             // The mirror is only applied on the copy pass: later passes read an already-flipped
             // intermediate, and flipping each pass would cancel itself out.
+            // Mirror and rotation are geometry: apply them on the copy pass only, so the
+            // ping-pong passes keep reading an already-upright texture.
             GLES30.glUniform1f(u.mirror, if (first && mirror) 1f else 0f)
+            GLES30.glUniformMatrix4fv(u.rotate, 1, false, if (first) rot else identity, 0)
+            GLES30.glUniform2f(u.fit, if (first) fitX else 1f, if (first) fitY else 1f)
             GLES30.glUniform2f(u.texel, 1f / width, 1f / height)
             GLES30.glUniform1f(u.scale, maxOf(width, height) / FilmRenderer.REF_SIZE)
             GLES30.glUniform1f(u.time, ((System.nanoTime() - start) / 1e9f) + i * 0.37f)
@@ -99,6 +113,30 @@ class FilmPipeline {
             GLES30.glUniform1fv(u.p, 6, p, 0)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
+    }
+
+    /**
+     * Clockwise sensor rotation as an NDC matrix. The quad is built counter-clockwise, so a
+     * negative angle here is a *clockwise* turn on screen.
+     */
+    private fun rotationMatrix(degrees: Int): FloatArray {
+        val m = FloatArray(16)
+        Matrix.setIdentityM(m, 0)
+        if (degrees != 0) Matrix.rotateM(m, 0, -degrees.toFloat(), 0f, 0f, 1f)
+        return m
+    }
+
+    /**
+     * Scale that fits the frame inside the view without distortion. The source buffer is
+     * landscape (w x h); when it is turned 90 or 270 its on-screen size is h x w, so a 4:3
+     * sensor becomes a 3:4 portrait frame — matching the viewfinder, not a squashed letterbox.
+     */
+    private fun fitScale(degrees: Int, sourceAspect: Float, viewAspect: Float): Pair<Float, Float> {
+        if (sourceAspect <= 0f || viewAspect <= 0f) return 1f to 1f
+        val turned = degrees == 90 || degrees == 270
+        val w = if (turned) 1f / sourceAspect else sourceAspect   // on-screen width / height
+        val scale = minOf(viewAspect / w, w / viewAspect).coerceAtMost(1f)
+        return (if (viewAspect > w) scale else 1f) to (if (viewAspect > w) 1f else scale)
     }
 
     private fun lutTexture(id: String): Pair<Int, Int>? = lutTextures[id] ?: Luts.get(id)?.let { l ->

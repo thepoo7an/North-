@@ -103,6 +103,9 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     var countdown by remember { mutableStateOf(0) }         // seconds left, while counting
     var shutterFlash by remember { mutableStateOf(false) }  // white flash after a shot
     var thumbsKey by remember { mutableStateOf(0) }         // bumped so the gallery thumb reloads
+    // Reported by CameraX per bind: a clockwise turn from the sensor buffer to the screen.
+    var sensorDegrees by remember { mutableStateOf(0) }
+    var bufferAspect by remember { mutableStateOf(4f / 3f) }
 
     // Requested the first time the user switches to video, not at app launch.
     LaunchedEffect(Unit) { LutStore.refresh(context) }
@@ -116,13 +119,26 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
 
     LaunchedEffect(texture, back, photoSize, natural, video) {
         val tex = texture ?: return@LaunchedEffect
-        camera.bind(owner, tex, back, photoSize, natural, video) { c ->
-            if (c.sizes != caps.sizes) sizeIndex = 0
-            caps = c
-        }
+        camera.bind(owner, tex, back, photoSize, natural, video,
+            onCaps = { c ->
+                if (c.sizes != caps.sizes) sizeIndex = 0
+                caps = c
+            },
+            onTransform = { degrees, mirrored, aspect ->
+                sensorDegrees = degrees
+                // Mirroring is still *our* decision (a selfie preview is always mirrored like
+                // a mirror), so CameraX's flag is deliberately not forwarded: honouring both
+                // would flip twice and hand the user an un-mirrored selfie.
+                bufferAspect = aspect
+            },
+        )
     }
     LaunchedEffect(state.layers, renderer) { renderer?.layers = state.layers }
     LaunchedEffect(back, renderer) { renderer?.setMirror(!back) }
+    // The view is locked to portrait, so the frame is 3:4; the turn itself comes from CameraX.
+    LaunchedEffect(renderer, sensorDegrees, bufferAspect) {
+        renderer?.setOrientation(sensorDegrees, bufferAspect, 3f / 4f)
+    }
     // CameraX keeps these on the camera object, so they are re-applied after each rebind.
     LaunchedEffect(caps, flashMode) { camera.setFlash(flashMode) }
     LaunchedEffect(caps, torch) { camera.setTorch(torch) }
@@ -141,11 +157,11 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
         // ── viewfinder ──────────────────────────────────────────────────────────────
         Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                // Largest 4:3 "print" that fits the space the chrome leaves. On tablets the
-                // height would otherwise make it enormous, so it is capped and centred.
-                val aspect = 4f / 3f
-                val byHeight = if (maxWidth / maxHeight > aspect) maxHeight * aspect else maxWidth
-                val w = minOf(byHeight, maxWidth, 560.dp)
+                // The 4:3 sensor is *portrait* once turned upright for a phone held the normal
+                // way, so the frame is 3:4, not 4:3 — a landscape box was why it looked tiny and
+                // wide. It now takes the full available height, matching West's full-bleed print.
+                val aspect = 3f / 4f
+                val w = minOf(maxWidth, maxHeight * aspect, 900.dp)
                 Box(
                     Modifier
                         .size(width = w, height = w / aspect)

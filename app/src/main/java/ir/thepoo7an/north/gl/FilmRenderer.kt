@@ -24,6 +24,14 @@ class FilmRenderer(
 
     /** Mirrors horizontally for the selfie preview. Set on the GL thread via [setMirror]. */
     @Volatile private var mirror = false
+    /**
+     * Clockwise turn from the sensor buffer to the screen. A SurfaceTexture is not a View, so
+     * CameraX does not rotate anything for us: without this the preview is landscape.
+     */
+    @Volatile private var rotationDegrees = 0
+    /** Input and view aspect ratios, used to fit rather than stretch the frame. */
+    @Volatile private var sourceAspect = 0f
+    @Volatile private var viewAspect = 0f
     private var pipeline: FilmPipeline? = null
 
     private var texId = 0
@@ -35,6 +43,15 @@ class FilmRenderer(
         mirror = value
         view.requestRender()
     }
+
+    /** [degrees] is a clockwise turn; [bufferAspect] = input w/h, [viewAspect] = frame w/h. */
+    fun setOrientation(degrees: Int, bufferAspect: Float, viewAspect: Float) {
+        rotationDegrees = degrees
+        sourceAspect = bufferAspect
+        this.viewAspect = viewAspect
+        view.requestRender()
+    }
+
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         pipeline = FilmPipeline()
@@ -55,7 +72,9 @@ class FilmRenderer(
     override fun onDrawFrame(gl: GL10?) {
         surfaceTexture.updateTexImage()
         surfaceTexture.getTransformMatrix(texMatrix)
-        pipeline?.render(texId, true, texMatrix, width, height, layers, target = 0, mirror = mirror)
+        pipeline?.render(texId, true, texMatrix, width, height, layers, target = 0,
+            mirror = mirror, rotationDegrees = rotationDegrees,
+            sourceAspect = sourceAspect, viewAspect = viewAspect)
     }
 
     fun release() { pipeline?.release(); if (::surfaceTexture.isInitialized) surfaceTexture.release() }

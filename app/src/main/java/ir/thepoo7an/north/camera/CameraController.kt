@@ -106,7 +106,18 @@ class CameraController(private val context: Context) {
         camera?.cameraControl?.setZoomRatio(ratio.coerceAtLeast(1f))
     }
 
-    fun bind(owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?, natural: Boolean, video: Boolean, onCaps: (CameraCaps) -> Unit) {
+    /**
+     * [onTransform] reports how the sensor buffer must be turned and mirrored to reach the
+     * screen. CameraX documents this on the SurfaceRequest itself (rotationDegrees is a
+     * clockwise turn, then isMirroring), and it changes with the lens, the display rotation
+     * and the device — so it is read per bind instead of being hard-coded.
+     */
+    fun bind(
+        owner: LifecycleOwner, texture: SurfaceTexture, back: Boolean, photoSize: Size?,
+        natural: Boolean, video: Boolean,
+        onCaps: (CameraCaps) -> Unit,
+        onTransform: (degrees: Int, mirror: Boolean, bufferAspect: Float) -> Unit,
+    ) {
         // Rebinding replaces the camera object, so the torch state and zoom are re-applied by
         // the caller after onCaps fires (see CameraScreen).
         val future = ProcessCameraProvider.getInstance(context)
@@ -115,6 +126,13 @@ class CameraController(private val context: Context) {
             val p = Preview.Builder().build()
             p.setSurfaceProvider(ContextCompat.getMainExecutor(context)) { request ->
                 val size = request.resolution
+                // The buffer is landscape (w x h); the display turn comes from CameraX.
+                val info = request.transformationInfo
+                onTransform(
+                    info?.rotationDegrees ?: 0,
+                    info?.isMirroring ?: false,
+                    size.width.toFloat() / size.height.toFloat(),
+                )
                 val surface = texture.asSurface(size.width, size.height)
                 request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
             }

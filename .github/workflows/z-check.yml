@@ -1,0 +1,31 @@
+name: z-check
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: compile
+        shell: bash
+        run: |
+          set +e
+          gradle :app:assembleDebug :app:lintDebug > /tmp/out.txt 2>&1
+          echo "EXIT=$?" >> /tmp/out.txt
+          { echo '```'; grep -E "^e: |^w: file|^> Task.*FAILED|error:|Error:|What went wrong|EXIT=" /tmp/out.txt | head -60; echo '```'; } > /tmp/msg.txt
+          echo "summary<<EOF" >> $GITHUB_OUTPUT; cat /tmp/msg.txt >> $GITHUB_OUTPUT; echo "EOF" >> $GITHUB_OUTPUT
+        id: build
+      - name: Report
+        if: always()
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          s=open('/tmp/msg.txt').read() if os.path.exists('/tmp/msg.txt') else 'no output'
+          body=json.dumps({"name":"north-check","head_sha":os.environ['GITHUB_SHA'],"status":"completed","conclusion":"neutral","output":{"title":"build","summary":s[:60000]}})
+          open('/tmp/p.json','w').write(body)
+          subprocess.run(["curl","-sf","-X","POST","-H","Authorization: Bearer "+os.environ['GH_TOKEN'],"-H","Accept: application/vnd.github+json","https://api.github.com/repos/"+os.environ['GITHUB_REPOSITORY']+"/check-runs","-d","@/tmp/p.json"])
+          PY
