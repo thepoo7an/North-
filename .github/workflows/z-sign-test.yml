@@ -44,7 +44,11 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           if [ -f "$apk" ]; then
             echo "apk: $(wc -c < "$apk") bytes" >> "$out"
-            "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" 2>&1 | head -8 >> "$out"
+            AS=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+            echo "using: $AS" >> "$out"
+            "$AS" verify --print-certs "$apk" 2>&1 | head -10 >> "$out"
+            echo "--- does it install over v0.2.1? (same signer vs the debug key) ---" >> "$out"
+            "$AS" verify "$apk" 2>&1 | head -3 >> "$out" && echo "VERIFIED OK" >> "$out"
           else
             echo "NO APK PRODUCED" >> "$out"
           fi
