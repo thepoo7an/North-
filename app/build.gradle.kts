@@ -31,7 +31,10 @@ android {
                 storeFile = file(ks)
                 storePassword = System.getenv("NORTH_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("NORTH_KEY_ALIAS")
+                // A PKCS12 key usually carries the store password rather than a separate one,
+                // so fall back to it instead of failing with an empty key password.
                 keyPassword = System.getenv("NORTH_KEY_PASSWORD")
+                    ?: System.getenv("NORTH_KEYSTORE_PASSWORD")
             }
         }
     }

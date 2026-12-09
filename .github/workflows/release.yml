@@ -37,16 +37,32 @@ jobs:
       - name: Build signed APK (or unsigned fallback)
         id: build
         env:
-          KS_B64: ${{ secrets.NORTH_KEYSTORE_BASE64 }}
-          NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD }}
-          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS }}
-          NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD }}
+          # Accept both the original names and the shorter ones, so either convention works.
+          NORTH_KEYSTORE_BASE64: ${{ secrets.NORTH_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          NORTH_KEYSTORE_PASSWORD: ${{ secrets.NORTH_KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
+          NORTH_KEY_ALIAS: ${{ secrets.NORTH_KEY_ALIAS || secrets.KEY_ALIAS }}
+          NORTH_KEY_PASSWORD: ${{ secrets.NORTH_KEY_PASSWORD || secrets.KEY_PASSWORD }}
         run: |
           set -e
           mkdir -p dist
           args="-PversionName=${{ steps.v.outputs.name }} -PversionCode=${{ steps.v.outputs.code }}"
-          if [ -n "${KS_B64:-}" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/north.jks"
+          if [ -n "${NORTH_KEYSTORE_BASE64:-}" ]; then
+            # Tolerate a pasted "data:...;base64," prefix and stray newlines.
+            blob="${NORTH_KEYSTORE_BASE64#*base64,}"
+            printf '%s' "$blob" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/north.jks"
+            echo "keystore: $(wc -c < "$RUNNER_TEMP/north.jks") bytes"
+            # An empty secret would make CameraX... make Gradle fail with "no key with alias",
+            # so discover the alias from the keystore itself when it was not supplied.
+            if [ -z "${NORTH_KEY_ALIAS:-}" ]; then
+              NORTH_KEY_ALIAS="$(keytool -list -keystore "$RUNNER_TEMP/north.jks" \
+                -storepass "$NORTH_KEYSTORE_PASSWORD" 2>/dev/null \
+                | awk -F, '/PrivateKeyEntry/ {gsub(/^[ \t]+|[ \t]+$/, "", $1); print $1; exit}')"
+              echo "alias from keystore: ${NORTH_KEY_ALIAS:-<none found>}"
+            fi
+            if [ -z "${NORTH_KEY_ALIAS:-}" ]; then
+              echo "::error::The keystore has no private key entry the build can use."
+              exit 1
+            fi
             export NORTH_KEYSTORE_PATH="$RUNNER_TEMP/north.jks"
             gradle :app:assembleRelease $args
             apk=app/build/outputs/apk/release/app-release.apk
