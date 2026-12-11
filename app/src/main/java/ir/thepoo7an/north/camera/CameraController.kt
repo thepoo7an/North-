@@ -166,9 +166,19 @@ class CameraController(private val context: Context) {
      * The display's current rotation. Read fresh on every bind so a rebind after an activity
      * recreate picks up the new orientation instead of keeping the stale value.
      */
-    private fun targetRotation(): Int =
-        (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)
-            ?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+    private fun targetRotation(): Int {
+        val wm = context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+            ?: return Surface.ROTATION_0
+        // getDefaultDisplay() is deprecated from API 30; DisplayManager is the replacement but
+        // is itself API 30+, so the old path stays as the fallback for Android 10/11.
+        return if (android.os.Build.VERSION.SDK_INT >= 30) {
+            (context.getSystemService(android.hardware.display.DisplayManager::class.java))
+                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: wm.defaultDisplay.rotation
+        } else {
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.rotation
+        }
+    }
 
     /** Tap-to-focus; [x],[y] are 0..1 in the displayed (portrait, upright) preview. */
     fun focus(x: Float, y: Float, sensorRotation: Int) {
