@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -39,6 +40,7 @@ fun GlassPill(
     selected: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Text(
         text,
@@ -50,6 +52,11 @@ fun GlassPill(
             .background(if (selected) NorthColors.Cream else NorthColors.Glass)
             .border(1.dp, if (selected) Color.Transparent else NorthColors.Stroke, RoundedCornerShape(50))
             .clickable(onClick = onClick)
+            .then(
+                if (onLongClick != null)
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                else Modifier,
+            )
             .padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }
