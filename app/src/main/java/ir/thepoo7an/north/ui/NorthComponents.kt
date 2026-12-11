@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -33,12 +34,14 @@ import ir.thepoo7an.north.ui.theme.NorthColors
  */
 
 /** Capsule label, e.g. "4:3" or "Natural". [selected] turns it into a solid cream chip. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun GlassPill(
     text: String,
     selected: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Text(
         text,
@@ -50,6 +53,11 @@ fun GlassPill(
             .background(if (selected) NorthColors.Cream else NorthColors.Glass)
             .border(1.dp, if (selected) Color.Transparent else NorthColors.Stroke, RoundedCornerShape(50))
             .clickable(onClick = onClick)
+            .then(
+                if (onLongClick != null)
+                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                else Modifier,
+            )
             .padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }

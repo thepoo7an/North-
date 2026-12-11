@@ -106,6 +106,10 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
     // Reported by CameraX per bind: a clockwise turn from the sensor buffer to the screen.
     var sensorDegrees by remember { mutableStateOf(0) }
     var bufferAspect by remember { mutableStateOf(4f / 3f) }
+    // Shown by "Diagnose camera" so a bad preview can be reported with real numbers instead
+    // of a guess: the reported turn, mirror flag, buffer aspect and the exact frame size.
+    var diag by remember { mutableStateOf("") }
+    var showDiag by remember { mutableStateOf(false) }
 
     // Requested the first time the user switches to video, not at app launch.
     LaunchedEffect(Unit) { LutStore.refresh(context) }
@@ -130,6 +134,8 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                 // a mirror), so CameraX's flag is deliberately not forwarded: honouring both
                 // would flip twice and hand the user an un-mirrored selfie.
                 bufferAspect = aspect
+                diag = "rotation=$degrees  mirror=$mirrored  buffer=${"%.2f".format(aspect)}  " +
+                       "sensor=${caps.sensorRotation}  size=${caps.sizes.firstOrNull()?.label ?: "?"}"
             },
         )
     }
@@ -192,6 +198,18 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                         }
                     })
                     FocusRing(focusAt)
+                    if (showDiag) {
+                        Text(
+                            diag,
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .background(Color.Black.copy(alpha = 0.65f))
+                                .padding(6.dp),
+                        )
+                    }
 
                     Row(
                         Modifier.fillMaxWidth().padding(12.dp),
@@ -201,6 +219,8 @@ fun CameraScreen(onOpenGallery: () -> Unit, vm: CameraViewModel = viewModel(key 
                         GlassPill(
                             if (back) stringResource(R.string.back_camera) else stringResource(R.string.front_camera),
                             onClick = { if (!recording) back = !back },
+                            // Long-press shows the transform numbers; a tap still flips the lens.
+                            onLongClick = { showDiag = !showDiag },
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             // Flash cycles Auto → On → Off; long-press makes it the torch.

@@ -123,7 +123,12 @@ class CameraController(private val context: Context) {
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             val provider = future.get()
-            val p = Preview.Builder().build()
+            // CameraX derives the turn from the *target* rotation of the use case, not from the
+            // display. A use case built without one defaults to Surface.ROTATION_0, which on a
+            // portrait phone is still landscape: the preview is never turned, which is exactly
+            // the sideways/90-degree image this app kept showing. Bind it to the display.
+            val target = targetRotation()
+            val p = Preview.Builder().setTargetRotation(target).build()
             p.setSurfaceProvider(ContextCompat.getMainExecutor(context)) { request ->
                 val size = request.resolution
                 // The buffer is landscape (w x h); the display turn comes from CameraX, which
@@ -136,7 +141,7 @@ class CameraController(private val context: Context) {
                 val surface = texture.asSurface(size.width, size.height)
                 request.provideSurface(surface, ContextCompat.getMainExecutor(context)) { surface.release() }
             }
-            imageCapture = buildCapture(photoSize, natural)
+            imageCapture = buildCapture(photoSize, natural).also { it.targetRotation = target }
             val selector = if (back) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
             provider.unbindAll()
             // Video mode binds 4:3, 24 fps recording instead of the still capture (like West).
@@ -146,12 +151,32 @@ class CameraController(private val context: Context) {
                         FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                     .setAspectRatio(AspectRatio.RATIO_4_3)
                     .build()
-                videoCapture = VideoCapture.Builder(recorder).setTargetFrameRate(Range(24, 24)).build()
+                videoCapture = VideoCapture.Builder(recorder)
+                    .setTargetFrameRate(Range(24, 24))
+                    .setTargetRotation(target)
+                    .build()
                 provider.bindToLifecycle(owner, selector, p, videoCapture)
             } else provider.bindToLifecycle(owner, selector, p, imageCapture)
             camera = cam; preview = p
             onCaps(readCaps(cam))
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    /**
+     * The display's current rotation. Read fresh on every bind so a rebind after an activity
+     * recreate picks up the new orientation instead of keeping the stale value.
+     */
+    private fun targetRotation(): Int {
+        val wm = context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+            ?: return Surface.ROTATION_0
+        // getDefaultDisplay() is deprecated from API 30; DisplayManager is the replacement but
+        // is itself API 30+, so the old path stays as the fallback for Android 10/11.
+        @Suppress("DEPRECATION")
+        val legacy = wm.defaultDisplay.rotation
+        return if (android.os.Build.VERSION.SDK_INT >= 30) {
+            (context.getSystemService(android.hardware.display.DisplayManager::class.java))
+                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: legacy
+        } else legacy
     }
 
     /** Tap-to-focus; [x],[y] are 0..1 in the displayed (portrait, upright) preview. */
