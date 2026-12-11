@@ -171,13 +171,12 @@ class CameraController(private val context: Context) {
             ?: return Surface.ROTATION_0
         // getDefaultDisplay() is deprecated from API 30; DisplayManager is the replacement but
         // is itself API 30+, so the old path stays as the fallback for Android 10/11.
+        @Suppress("DEPRECATION")
+        val legacy = wm.defaultDisplay.rotation
         return if (android.os.Build.VERSION.SDK_INT >= 30) {
             (context.getSystemService(android.hardware.display.DisplayManager::class.java))
-                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: wm.defaultDisplay.rotation
-        } else {
-            @Suppress("DEPRECATION")
-            wm.defaultDisplay.rotation
-        }
+                ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: legacy
+        } else legacy
     }
 
     /** Tap-to-focus; [x],[y] are 0..1 in the displayed (portrait, upright) preview. */
