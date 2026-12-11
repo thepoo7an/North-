@@ -34,6 +34,7 @@ import ir.thepoo7an.north.ui.theme.NorthColors
  */
 
 /** Capsule label, e.g. "4:3" or "Natural". [selected] turns it into a solid cream chip. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun GlassPill(
     text: String,
